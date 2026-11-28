@@ -9,8 +9,6 @@ import dt = dulib.types;
 import dtmt = dulib.types.monads.trither;
 import dtmo = dulib.types.monads.option;
 import dp = dulib.paths;
-import dtmm = dulib.types.monads.maybeith;
-
 
 alias Path = istr.CheckedStr!(sp.isValidPath);
 alias ResolvedPath = istr.CheckedStr!(dp.isResolved);

@@ -1,11 +1,8 @@
 module dulib.types.argv;
 
-import cr = core.runtime;
-
 import dtmo = dulib.types.monads.option;
 import dt = dulib.types;
 import dl = dulib.logic;
-import dp = dulib.paths;
 import dtf = dulib.types.filesystem;
 import das = dulib.array.search;
 

@@ -1,7 +1,5 @@
 module dulib.types.identring;
 
-import sio = std.stdio;
-
 import dt = dulib.types;
 import cify = dulib.charify;
 import opts = dulib.types.monads.option;

@@ -1,7 +1,6 @@
 module dulib.types.monads.option;
-import dulib.logic;
-import dt = dulib.types;
 
+import dt = dulib.types;
 
 private enum OpTag {
   Some,

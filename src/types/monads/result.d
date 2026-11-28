@@ -2,7 +2,7 @@ module dulib.types.monads.result;
 
 import dt = dulib.types;
 import dtme = dulib.types.monads.either;
-alias Eith = dtme.Either;
+private alias Eith = dtme.Either;
 
 struct Result(O, E, dt.Mutability M = dt.IMut) {
   private alias Data = Eith!(O, E, M);
