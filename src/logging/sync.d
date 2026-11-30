@@ -1,4 +1,4 @@
-module dulib.log;
+module dulib.logging.sync;
 
 import sio = std.stdio;
 import sf = std.file;
@@ -12,173 +12,13 @@ import dtmo = dulib.types.monads.option;
 import dl = dulib.logic;
 import dtmm = dulib.types.monads.maybeith;
 import dt = dulib.types;
+import dg = dulib.logging;
 
-void errPrint(string txt) {
-  sio.stderr.write(txt);
-}
-
-void errPrintln(string txt) {
-  sio.stderr.writeln(txt);
-}
-
-private: //temporary
-
-private alias LO = LogOut;
-enum LogOutput : LO {
-  StdOut = LO.StdOut, StdErr = LO.StdErr, None = LO.None
-}
-
-private enum LogOut {
-  File, StdOut, StdErr, None
-}
-
-enum WriteMode : immutable(char[2]) {
-  Overrite = ['w', '='], Append = ['a', '='], Write = ['w', '+'], Create = ['c', '+']
-}
-
-private struct FlushTimer {
-  /*
-    Using with Logger would force Logger to be constantly impure . . . Using
-    this as originally intended likely would require a lot of comptime/meta
-    programming which I am obviously capable of (see arraySearch), ultimately
-    integration is a project for a later date, especially if I want both
-    timers either master xor per category
-
-    Integration is going to have to wait as I want some sort of time stamping
-    capability, either time or order first
-
-    Not to mention the question of making this multi threaded safe . . . which
-    may mean a rework . . . time will tell
-
-    TODO (11-16-26): integration
-  */
-  immutable(ulong) max;
-  ulong current = 0;
-
-  this(ulong mx) {
-    this.max = mx;
-    this.current = mx;
-  }
-
-  bool tick() in (this.current > 0) out (r; this.current > 0) {
-      this.current -= 1; //tick
-
-    if (this.current > 0) {
-      return false;
-    }
-
-    assert(this.current == 0);
-
-    //reset
-    this.current = this.max;
-    return true;
-  }
-}
-
-struct LogDestination {
-  alias Self = LogDestination;
-  immutable(LO) tag;
-  private alias FileCfg = dtp.Duo!(dtf.Path, WriteMode, "path", "mode");
-  alias LFile = immutable(dtmo.Option!(FileCfg));
-  LFile logFile;
-
-  pure invariant {
-    bool ft = this.tag == LO.File; // file tag
-    bool some = this.logFile.isSome();
-    assert(dl.imply(ft, some) && dl.imply(!ft, !some));
-  }
-
-  pure private this(LogOutput lo) {
-    this.tag = lo;
-    this.logFile = LFile.make();
-  }
-
-  pure private this(LFile lf) {
-    this.logFile = lf;
-    this.tag = LO.File;
-  }
-
-  pure static Self makeOut() {
-    return Self(LogOutput.StdOut);
-  }
-
-  pure static Self makeErr() {
-    return Self(LogOutput.StdErr);
-  }
-
-  pure static Self makeNone() {
-    return Self(LogOutput.None);
-  }
-
-  static dtmo.Option!(Self) makeFile(dtf.Path file, WriteMode mode) {
-    alias Ret = typeof(return);
-    immutable(string) path = file.getText();
-
-    if (mode[1] == '=' && !sf.exists(path)) {
-      return Ret.make();
-    }
-
-    return Ret.make(Self(LFile.make(FileCfg(file, mode))));
-  }
-
-  static dtmo.Option!(Self) makeFile(string file, WriteMode mode) {
-    alias Ret = typeof(return);
-    auto path = dtf.Path.make(file);
-
-    if (path.isNone()) {
-      return Ret.make();
-    }
-
-    return LogDestination.makeFile(path.get(), mode);
-  }
-
-  void writeln(string s) {
-    final switch (this.tag) {
-      case LO.StdOut: {
-        sio.writeln(s);
-      } break;
-      case LO.StdErr: {
-        sio.stderr.writeln(s);
-      } break;
-      case LO.None: {} break;
-      case LO.File: {
-        // This is terrible for writing a bunch of lines
-        // TODO: better multi line writing/peristent handle
-        assert(this.logFile.isSome());
-        string path = this.logFile.get().path.getText();
-        auto opened = sio.File(path);
-        opened.writeln(s);
-        opened.close();
-      }
-    }
-  }
-}
-
-enum Stamp {
-  Time, Order, None
-}
-
-struct UnixStamp {
-  private alias TStamp = long;
-  immutable(TStamp) time;
-
-  static TStamp getTime() {
-    return sds.Clock.currTime().toUnixTime!(TStamp);
-  }
-
-  pure private this(TStamp t) {
-    this.time = t;
-  }
-
-  static public UnixStamp make() {
-    return UnixStamp(UnixStamp.getTime());
-  }
-
-}
+private alias Stamp = dg.Stamp;
 
 struct Log {
   private alias OStamp = dtp.Duo!(ulong, ulong, "category", "all");
-  private alias LStamp = dtmm.MaybEith!(UnixStamp.TStamp, OStamp);
+  private alias LStamp = dtmm.MaybEith!(dg.UnixStamp.TStamp, OStamp);
 
   invariant {
     if (this.stamp.isRight()) {
@@ -195,7 +35,7 @@ struct Log {
     this.stamp = LStamp.makeRight(OStamp(c, a));
   }
 
-  pure private this(string l, UnixStamp us) {
+  pure private this(string l, dg.UnixStamp us) {
     this.log = l;
     this.stamp = LStamp.makeLeft(us.time);
   }
@@ -232,7 +72,7 @@ class Logger(string[] CATS, bool ORDER = true) {
 
   alias Logs = Log[][string];
   Logs logs;
-  LogDestination[CATS.length] outs;
+  dg.LogDestination[CATS.length] outs;
   Stamp[CATS.length] stampTags;
   static if (ORDER) {
     ulong[CATS.length] stamps;
@@ -270,7 +110,7 @@ class Logger(string[] CATS, bool ORDER = true) {
   private static Stamp[CATS.length] defaultStamps() {
     typeof(return) ret;
 
-    Stamp dflt = Stamp.Time;
+    Stamp dflt = dg.Stamp.Time;
 
     version(unittest) dflt = Stamp.Order;
 
@@ -281,7 +121,7 @@ class Logger(string[] CATS, bool ORDER = true) {
     return ret;
   }
 
-  this(LogDestination[CATS.length] dsts, Stamp[CATS.length] st = defaultStamps()) {
+  this(dg.LogDestination[CATS.length] dsts, Stamp[CATS.length] st = defaultStamps()) {
     this.logs = initLogs();
     this.outs = dsts;
     this.stampTags = st;
@@ -312,7 +152,7 @@ class Logger(string[] CATS, bool ORDER = true) {
 
   private alias Conf = dt.Confirmation;
 
-  pure Conf logln(string cat, Stamp tag)(string msg) if (tag != Stamp.Time) {
+  pure Conf logln(string cat, Stamp tag)(string msg) if (tag != dg.Stamp.Time) {
     enum ulong index = getCatDex(cat);
     if (this.stampTags[index] != tag) {
       return Conf.Failure;
@@ -321,14 +161,14 @@ class Logger(string[] CATS, bool ORDER = true) {
     static if (tag == Stamp.Order) {
       this.logs[cat] ~= Log(msg, stamps[index], this.orderSum());
     } else {
-      this.logs[cat] ~= Log(msg);
+      this.logs[cat] ~= dg.Log(msg);
     }
 
     incOrder!(cat)();
     return Conf.Success;
   }
 
-  void logln(string cat, Stamp tag)(string msg) if (tag == Stamp.Time) {
+  void logln(string cat, Stamp tag)(string msg) if (tag == dg.Stamp.Time) {
     enum ulong index = getCatDex(cat);
     if (this.stampTags[index] != tag) {
       return Conf.Failure;
@@ -392,8 +232,10 @@ unittest {
 
 
 
-  alias LD = LogDestination;
-  TestLog tl = new TestLog([LD.makeNone(), LD.makeNone(), LD.makeNone()], [Stamp.Order, Stamp.Order, Stamp.Order]);
+  alias LD = dg.LogDestination;
+  TestLog tl = new TestLog(
+                           [LD.makeNone(), LD.makeNone(), LD.makeNone()],
+                           [Stamp.Order, dg.Stamp.Order, dg.Stamp.Order]);
   assert(tl.logln!("info", Stamp.Order)("info log msg"));
 
   //tl.logln!("invalid")("shouldn't compile");
