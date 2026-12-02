@@ -130,7 +130,7 @@ struct LogDestination {
     return LogDestination.makeFile(path.get(), mode);
   }
 
-  void writeln(string s) {
+  const void writeln(string s) {
     final switch (this.tag) {
       case LO.StdOut: {
         sio.writeln(s);

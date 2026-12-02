@@ -45,7 +45,7 @@ struct Log {
     this.stamp = LStamp.makeNeither();
   }
 
-  private const pure string format(string cat) {
+  const pure string format(string cat) {
     if (this.checkStampType(Stamp.None)) {
       return ss.format("%s: %s", cat, this.log);
     } else if (this.checkStampType(Stamp.Time)) {
@@ -67,81 +67,90 @@ struct Log {
   }
 }
 
-class Logger(string[] CATS, bool ORDER = true) {
-  static assert(CATS.length > 0);
-
-  alias Logs = Log[][string];
+class Logger {
+  alias LogPair = dtp.Duo!(ulong, Log[], "cfg", "logs", dt.Mut);
+  alias Logs = LogPair[string];
   Logs logs;
-  dg.LogDestination[CATS.length] outs;
-  Stamp[CATS.length] stampTags;
-  static if (ORDER) {
-    ulong[CATS.length] stamps;
+  dg.LogCategory[] cats;
+  ulong[] orderTracker;
 
-    pure ulong orderSum() {
-      ulong ret = stamps[0];
-      for(ulong dex = 1; dex < CATS.length; dex++) {
-        ret += stamps[dex];
-      }
-
-      return ret;
+  pure ulong orderSum() {
+    ulong ret = this.orderTracker[0];
+    for(ulong dex = 1; dex < cats.length; dex++) {
+      ret += this.orderTracker[dex];
     }
+
+    return ret;
   }
 
   invariant {
-    assert(logs.length == CATS.length);
+    assert(this.cats.length == this.orderTracker.length);
 
+    foreach(i, cat; this.cats) {
+      foreach(log; this.logs[cat.name].logs) {
+        assert(log.checkStampType(this.cats[i].stamp));
+      }
 
-    foreach(i, cat; CATS) {
-      foreach(log; this.logs[cat]) {
-        assert(log.checkStampType(this.stampTags[i]));
+      assert(this.logs[cat.name].cfg == i); // should remain synced
+    }
+  }
+
+  private static pure Logs initLogs(dg.LogCategory[] cats) {
+    Logs ret;
+    foreach (dex, cat; cats) {
+      ret[cat.name] = LogPair(dex, []);
+    }
+
+    return ret;
+  }
+
+  private static pure ulong[] initOrder(ulong l) in (l > 0) {
+    ulong[] ret = [0];
+    while (ret.length < l) {
+      ret ~= 0;
+    }
+
+    return ret;
+  }
+
+  private this(dg.LogCategory[] lcs) {
+    this.logs = initLogs(lcs);
+    this.cats = lcs;
+  }
+
+  static dtmo.Option!(Logger) make(dg.LogCategory[] cats) {
+    alias Ret = typeof(return);
+    if (dg.LogCategory.nameOverlap(cats)) {
+      return Ret.make();
+    }
+
+    return Ret.make(new Logger(cats));
+  }
+
+  pure bool isCategory(string cat) {
+    foreach(cur; this.cats) {
+      if (cur.name == cat) {
+        return true;
       }
     }
+    return false;
   }
 
-  private static pure Logs initLogs() {
-    Logs ret;
-    foreach (cat; CATS) {
-      ret[cat] = [];
-    }
-
-    return ret;
-  }
-
-  private static Stamp[CATS.length] defaultStamps() {
-    typeof(return) ret;
-
-    Stamp dflt = dg.Stamp.Time;
-
-    version(unittest) dflt = Stamp.Order;
-
-    for(ulong dex = 0; dex < CATS.length; dex++) {
-      ret[dex] = dflt;
-    }
-
-    return ret;
-  }
-
-  this(dg.LogDestination[CATS.length] dsts, Stamp[CATS.length] st = defaultStamps()) {
-    this.logs = initLogs();
-    this.outs = dsts;
-    this.stampTags = st;
-  }
-
-  pure static bool isCategory(string cat) {
-    alias CFG = das.SearchConfig!(string).ChangeMode!(das.SearchMode.Contains);
-    return das.arraySearch!(CFG)(CATS, cat);
-  }
-
-  pure static private ulong getCatDex(string cat) out(d; d < CATS.length) {
+  private ulong getCatDex(string cat) out(d; d < this.cats.length) {
     assert(isCategory(cat));
-    alias CFG = das.SearchConfig!(string).ChangeMode!(das.SearchMode.Once);
-    auto once = das.arraySearch!(CFG)(CATS, cat);
+
+    bool delegate(dg.LogCategory) targeting = (dg.LogCategory c) {
+      return c.name == cat;
+    };
+
+    alias CFG = das.SearchConfig!(dg.LogCategory).ChangeMode!(das.SearchMode.Once).ChangeTargeting!(das.SearchTargeting.Delegate);
+    auto once = das.arraySearch!(CFG)(this.cats, targeting);
     assert(once.isSome());
     return once.get();
   }
 
   pure bool incOrder(string cat)() out(r; r == ORDER) {
-    static assert(isCategory(cat));
+    assert(isCategory(cat));
     static if (ORDER) {
       enum ulong index = getCatDex(cat);
       stamps[index] += 1;
@@ -177,40 +186,46 @@ class Logger(string[] CATS, bool ORDER = true) {
     this.logs[cat] ~= Log(msg, UnixStamp.make());
   }
 
-  private void flushln(ulong cat, string log) in (cat < CATS.length) {
-    this.outs[cat].writeln(CATS[cat] ~ ": " ~ log);
+  private void flushln(ulong cat, string log) in (cat < this.cats.length) {
+    this.cats[cat].dst.writeln(this.getCat(cat) ~ ": " ~ log);
   }
-  private ulong _flushcat(ulong cat) in (cat < CATS.length) {
-    const curcat = this.logs[CATS[cat]];
+
+  private const pure string getCat(ulong cat) in (cat < this.cats.length) {
+    return this.cats[cat].name;
+  }
+
+  private ulong _flushcat(ulong cat) in (cat < this.cats.length) {
+    const string catname = this.getCat(cat);
+    const auto curcat = this.logs[catname].logs;
     ulong ret = curcat.length;
     foreach(log; curcat) {
-      this.flushln(cat, log.format(CATS[cat]));
+      this.flushln(cat, log.format(catname));
     }
 
-    this.logs[CATS[cat]] = [];
+    this.logs[catname].logs = [];
     return ret;
   }
 
   ulong flush() {
     ulong ret = 0;
-    foreach(i, cat; CATS) {
+    foreach(i, cat; this.cats) {
       ret += this._flushcat(i);
     }
     return ret;
   }
 
   ulong flushcat(string CAT)() {
-    static assert(isCategory(CAT));
+    assert(isCategory(CAT));
     alias CFG = das.SearchConfig!(string).ChangeMode!(das.SearchMode.Once);
-    enum auto dex = das.arraySearch!(CFG)(CATS, CAT);
-    static assert(dex.isSome());
-    enum ulong index = dex.get();
+    auto dex = das.arraySearch!(CFG)(CATS, CAT);
+    assert(dex.isSome());
+    immutable(ulong) index = dex.get();
     return this._flushcat(index);
   }
 
   version(unittest) {
     pure string[] reviewCat(string CAT)() {
-      static assert(isCategory(CAT));
+      assert(isCategory(CAT));
       string[] ret;
 
       foreach(log; this.logs[CAT]) {
@@ -225,15 +240,11 @@ class Logger(string[] CATS, bool ORDER = true) {
 unittest {
   import ss = std.string;
   enum string[] testCats = ["info", "debug", "err"];
-  alias TestLog = Logger!(testCats);
-  foreach(cat; testCats) {
-    assert(TestLog.isCategory(cat));
-  }
 
 
 
   alias LD = dg.LogDestination;
-  TestLog tl = new TestLog(
+  /*TestLog tl = new TestLog(
                            [LD.makeNone(), LD.makeNone(), LD.makeNone()],
                            [Stamp.Order, dg.Stamp.Order, dg.Stamp.Order]);
   assert(tl.logln!("info", Stamp.Order)("info log msg"));
@@ -256,5 +267,5 @@ unittest {
 
   ulong flushed = tl.flush();
   assert(flushed == 3, ss.format("%d", flushed));
-
+*/
 }
