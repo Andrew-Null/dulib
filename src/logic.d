@@ -2,6 +2,9 @@ module dulib.logic;
 
 import st = std.traits;
 
+import dtp = dulib.types.pair;
+import dt = dulib.types;
+import dtmo = dulib.types.monads.option;
 
 pragma(inline, true);
 pure bool imply(bool a, bool b) {
@@ -13,6 +16,14 @@ bool isUnittest() pure {
   version(unittest) return true;
   return false;
 }
+
+bool isVersion(string v)() pure {
+  mixin("version(", v, ") return true;");
+  return false;
+}
+
+private pure const(bool function()) isUT = &isVersion!("unittest");
+static assert(isUT() == isUnittest());
 
 
 pure T truthy(T)(bool b, T t, T f) {
