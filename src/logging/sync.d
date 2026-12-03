@@ -136,10 +136,10 @@ class Logger {
     return false;
   }
 
-  private ulong getCatDex(string cat) out(d; d < this.cats.length) {
+  pure private ulong getCatDex(string cat) out(d; d < this.cats.length) {
     assert(isCategory(cat));
 
-    bool delegate(dg.LogCategory) targeting = (dg.LogCategory c) {
+    pure bool delegate(dg.LogCategory) targeting = (dg.LogCategory c) {
       return c.name == cat;
     };
 

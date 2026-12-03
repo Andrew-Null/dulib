@@ -44,10 +44,10 @@ private template SearchTarget(T, SearchTargeting ST = SearchTargeting.Single, dt
   } else static if (ST == Trgt.Multi) {
     alias Out = dt.AsMut!(T[], AM).Out;
   } else static if (ST == Trgt.Function) {
-    alias Out = bool function(T);
+    alias Out = pure bool function(T);
   } else {
     static assert(ST == Trgt.Delegate);
-    alias Out = bool delegate(T);
+    alias Out = pure bool delegate(T);
   }
 
 }
@@ -106,7 +106,7 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
   static if (ST != SearchTargeting.Multi) {
     alias MultiSearch = Self.ChangeTargeting!(SearchTargeting.Multi);
 
-    static bool check(BaseType elem, InputTarget target) {
+    pure static bool check(BaseType elem, InputTarget target) {
       static if (ST == SearchTargeting.Single) {
         return elem == target;
       } else {
@@ -125,7 +125,7 @@ private SOT!(T, SO).Out getOutput(T, SearchOutput SO, dt.Mutability M)(dt.AsMut!
   }
 }
 
-CFG.Return arraySearch(CFG)(CFG.InputArray ary, CFG.InputTarget target, CFG.INth nth = CFG.DefaultNth) in {
+pure CFG.Return arraySearch(CFG)(CFG.InputArray ary, CFG.InputTarget target, CFG.INth nth = CFG.DefaultNth) in {
   static if (CFG.TARGETING != SearchTargeting.Multi) {
     static if (CFG.MODE != SearchMode.Nth) {
       assert(nth == 0); // Don't need it, don't touch it
