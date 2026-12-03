@@ -47,10 +47,6 @@ pure T truthy(T)(bool b, T t, T f) {
 }
 
 version(unittest) {
-  import dtp = dulib.types.pair;
-  import dtmo = dulib.types.monads.option;
-  import dt = dulib.types;
-
   T echo(T)(T v) {
     sio.writeln(v);
     return v;
