@@ -197,13 +197,13 @@ class Logger {
   }
 
   Conf logln(string cat, string msg) {
-    /*static foreach(ss; ["Order", "Time", "None"]) {
-    //  mixin("case Stamp.", ss, ": return logln!(Stamp.", ss,")(cat, msg);");
-    //}*/
     final switch(this.cats[getCatDex(cat)].stamp) {
-      case Stamp.None: return logln!(Stamp.None)(cat, msg);  
-      case Stamp.Time: return logln!(Stamp.Time)(cat, msg);  
-      case Stamp.Order: return logln!(Stamp.Order)(cat, msg);  
+    static foreach(ss; ["Order", "Time", "None"]) {
+      mixin("case Stamp.", ss, ": return logln!(Stamp.", ss,")(cat, msg);");
+    }
+    //  case Stamp.None: return logln!(Stamp.None)(cat, msg);
+    //  case Stamp.Time: return logln!(Stamp.Time)(cat, msg);
+    //  case Stamp.Order: return logln!(Stamp.Order)(cat, msg);
     }
   }
 
