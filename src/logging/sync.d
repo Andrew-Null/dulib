@@ -149,45 +149,62 @@ class Logger {
     return once.get();
   }
 
-  pure bool incOrder(string cat)() out(r; r == ORDER) {
+  pure void incOrder(string cat) {
     assert(isCategory(cat));
-    static if (ORDER) {
-      enum ulong index = getCatDex(cat);
-      stamps[index] += 1;
-      return true;
-    }
-    return false;
+    immutable(ulong) index = getCatDex(cat);
+    this.orderTracker[index] += 1;
   }
 
   private alias Conf = dt.Confirmation;
 
-  pure Conf logln(string cat, Stamp tag)(string msg) if (tag != dg.Stamp.Time) {
-    enum ulong index = getCatDex(cat);
-    if (this.stampTags[index] != tag) {
+  pure Conf logln(Stamp tag)(string cat, string msg) if (tag != dg.Stamp.Time) {
+    if (!isCategory(cat)) {
       return Conf.Failure;
     }
 
-    static if (tag == Stamp.Order) {
-      this.logs[cat] ~= Log(msg, stamps[index], this.orderSum());
-    } else {
-      this.logs[cat] ~= dg.Log(msg);
+    immutable(ulong) index = getCatDex(cat);
+    if (this.cats[index].stamp != tag) {
+      return Conf.Failure;
     }
 
-    incOrder!(cat)();
+
+    static if (tag == Stamp.Order) {
+      this.logs[cat].logs ~= Log(msg, this.cats[index].stamp, this.orderSum());
+    } else {
+      this.logs[cat].logs ~= Log(msg);
+    }
+
+    incOrder(cat);
     return Conf.Success;
   }
 
-  void logln(string cat, Stamp tag)(string msg) if (tag == dg.Stamp.Time) {
-    enum ulong index = getCatDex(cat);
-    if (this.stampTags[index] != tag) {
+  Conf logln(Stamp tag)(string cat, string msg) if (tag == dg.Stamp.Time) {
+    if (!isCategory(cat)) {
       return Conf.Failure;
     }
 
-    this.logs[cat] ~= Log(msg, UnixStamp.make());
+    immutable(ulong) index = getCatDex(cat);
+    if (this.cats[index].stamp != tag) {
+      return Conf.Failure;
+    }
+
+    this.logs[cat].logs ~= Log(msg, dg.UnixStamp.make());
+    return Conf.Success;
   }
 
   private void flushln(ulong cat, string log) in (cat < this.cats.length) {
     this.cats[cat].dst.writeln(this.getCat(cat) ~ ": " ~ log);
+  }
+
+  Conf logln(string cat, string msg) {
+    /*static foreach(ss; ["Order", "Time", "None"]) {
+    //  mixin("case Stamp.", ss, ": return logln!(Stamp.", ss,")(cat, msg);");
+    //}*/
+    final switch(this.cats[getCatDex(cat)].stamp) {
+      case Stamp.None: return logln!(Stamp.None)(cat, msg);  
+      case Stamp.Time: return logln!(Stamp.Time)(cat, msg);  
+      case Stamp.Order: return logln!(Stamp.Order)(cat, msg);  
+    }
   }
 
   private const pure string getCat(ulong cat) in (cat < this.cats.length) {
@@ -214,13 +231,13 @@ class Logger {
     return ret;
   }
 
-  ulong flushcat(string CAT)() {
-    assert(isCategory(CAT));
-    alias CFG = das.SearchConfig!(string).ChangeMode!(das.SearchMode.Once);
-    auto dex = das.arraySearch!(CFG)(CATS, CAT);
-    assert(dex.isSome());
-    immutable(ulong) index = dex.get();
-    return this._flushcat(index);
+  dtmo.Option!(ulong) flushcat(string cat) {
+    if (!isCategory(cat)) {
+      return dtmo.Option!(ulong).make();
+    }
+
+    immutable(ulong) index = getCatDex(cat);
+    return dtmo.Option!(ulong).make(this._flushcat(index));
   }
 
   version(unittest) {
