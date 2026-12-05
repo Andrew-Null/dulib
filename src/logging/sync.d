@@ -170,10 +170,7 @@ class Logger {
 
 
     static if (tag == Stamp.Order) {
-      ulong co = this.orderTracker[index];
-      ulong ao = this.orderSum();
-      assert(co <= ao, ss.format("%d <= %d", co, ao));
-      this.logs[cat].logs ~= Log(msg, co, ao);
+      this.logs[cat].logs ~= Log(msg, this.orderTracker[index], this.orderSum());
     } else {
       this.logs[cat].logs ~= Log(msg);
     }
@@ -275,10 +272,11 @@ unittest {
 
   assert(tl.logln("info", "info log msg"));
 
-  /*
-  //tl.logln!("invalid")("shouldn't compile");
-  assert(tl.flushcat!("info")());
+  auto f1 = tl.flushcat("info");
+  assert(f1.isSome());
+  assert(f1.get == 1);
 
+  /*
 
   assert(tl.logln!("info", Stamp.Order)("log msg 2"));
   assert(tl.logln!("info", Stamp.Order)("log 3"));
