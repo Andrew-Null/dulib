@@ -170,7 +170,10 @@ class Logger {
 
 
     static if (tag == Stamp.Order) {
-      this.logs[cat].logs ~= Log(msg, this.cats[index].stamp, this.orderSum());
+      ulong co = this.orderTracker[index];
+      ulong ao = this.orderSum();
+      assert(co <= ao, ss.format("%d <= %d", co, ao));
+      this.logs[cat].logs ~= Log(msg, co, ao);
     } else {
       this.logs[cat].logs ~= Log(msg);
     }
@@ -269,9 +272,10 @@ unittest {
   Logger tl = Logger.make(testCats).get();
   assert(Logger.make([dg.LogCategory("overlap", LD.makeNone(), Stamp.Order),
                       dg.LogCategory("overlap", LD.makeNone(), Stamp.Time)]).isNone());
-  /*
-  assert(tl.logln!("info", Stamp.Order)("info log msg"));
 
+  assert(tl.logln("info", "info log msg"));
+
+  /*
   //tl.logln!("invalid")("shouldn't compile");
   assert(tl.flushcat!("info")());
 
