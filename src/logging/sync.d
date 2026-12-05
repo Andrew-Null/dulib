@@ -113,9 +113,10 @@ class Logger {
     return ret;
   }
 
-  private this(dg.LogCategory[] lcs) {
+  private pure this(dg.LogCategory[] lcs) {
     this.logs = initLogs(lcs);
     this.cats = lcs;
+    this.orderTracker = initOrder(lcs.length);
   }
 
   static dtmo.Option!(Logger) make(dg.LogCategory[] cats) {
@@ -253,14 +254,22 @@ class Logger {
 
 unittest {
   import ss = std.string;
-  enum string[] testCats = ["info", "debug", "err"];
-
-
-
   alias LD = dg.LogDestination;
-  /*TestLog tl = new TestLog(
-                           [LD.makeNone(), LD.makeNone(), LD.makeNone()],
-                           [Stamp.Order, dg.Stamp.Order, dg.Stamp.Order]);
+
+  enum string[] testCNames = ["info", "debug", "err"];
+  dg.LogCategory[] testCats = [];
+  foreach (name; testCNames) {
+    testCats ~= dg.LogCategory(name, LD.makeNone(), Stamp.Order);
+  }
+
+  assert(testCNames.length == testCats.length);
+
+
+
+  Logger tl = Logger.make(testCats).get();
+  assert(Logger.make([dg.LogCategory("overlap", LD.makeNone(), Stamp.Order),
+                      dg.LogCategory("overlap", LD.makeNone(), Stamp.Time)]).isNone());
+  /*
   assert(tl.logln!("info", Stamp.Order)("info log msg"));
 
   //tl.logln!("invalid")("shouldn't compile");
