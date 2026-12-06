@@ -18,12 +18,12 @@ struct Either(L, R, dt.Mutability M = dt.IMut) {
 
   private pure this(L l, EiTag tag) in(tag == EiTag.Left) {
     this.tag = EiTag.Left;
-    this.data.left = l;
+    this.data.left = cast(dt.AsMut!(L, M).Out)l;
   }
 
   private pure this(R r) {
     this.tag = EiTag.Right;
-    this.data.right = r;
+    this.data.right = cast(dt.AsMut!(R, M).Out)r;
   }
 
   public static pure Self makeLeft(L l) {
@@ -43,11 +43,11 @@ struct Either(L, R, dt.Mutability M = dt.IMut) {
   }
 
   public pure L getLeft() in(this.isLeft()) {
-    return this.data.left;
+    return cast(L)this.data.left;
   }
 
   public pure R getRight() in(this.isRight()) {
-    return this.data.right;
+    return cast(R)this.data.right;
   }
 
   static if (dt.isMut!(M)()) {
