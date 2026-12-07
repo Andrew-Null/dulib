@@ -290,6 +290,12 @@ unittest {
   assert(tl.logln("err", "crashing"));
   assert(tl.reviewCat("err")[0] == "err (3 0): crashing");
 
+  tl.logln("info", "another log");
+  forReview = tl.reviewCat("info");
+  assert(forReview[0] == "info (1 1): log msg 2");
+  assert(forReview[1] == "info (2 2): log 3");
+  assert(forReview[2] == "info (4 3): another log");
+
   ulong flushed = tl.flush();
-  assert(flushed == 3, ss.format("%d", flushed));
+  assert(flushed == 4, ss.format("%d", flushed));
 }
