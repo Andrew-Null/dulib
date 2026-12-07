@@ -239,12 +239,12 @@ class Logger {
   }
 
   version(unittest) {
-    pure string[] reviewCat(string CAT)() {
-      assert(isCategory(CAT));
+    pure string[] reviewCat(string cat) {
+      assert(isCategory(cat));
       string[] ret;
 
-      foreach(log; this.logs[CAT]) {
-        ret ~= log.format(CAT);
+      foreach(log; this.logs[cat].logs) {
+        ret ~= log.format(cat);
       }
 
       return ret;
@@ -274,23 +274,22 @@ unittest {
 
   auto f1 = tl.flushcat("info");
   assert(f1.isSome());
-  assert(f1.get == 1);
+  assert(f1.get() == 1);
 
-  /*
+  assert(tl.logln("info", "log msg 2"));
+  assert(tl.logln!(Stamp.Order)("info", "log 3"));
 
-  assert(tl.logln!("info", Stamp.Order)("log msg 2"));
-  assert(tl.logln!("info", Stamp.Order)("log 3"));
-
-  string[] forReview = tl.reviewCat!("info")();
+  string[] forReview = tl.reviewCat("info");
   assert(forReview[0] == "info (1 1): log msg 2");
   assert(forReview[1] == "info (2 2): log 3");
 
-  assert(tl.flushcat!("debug")() == 0);
+  auto f2 = tl.flushcat("debug");
+  assert(f2.isSome());
+  assert(f2.get() == 0);
 
-  assert(tl.logln!("err", Stamp.Order)("crashing"));
-  assert(tl.reviewCat!("err")()[0] == "err (3 0): crashing");
+  assert(tl.logln("err", "crashing"));
+  assert(tl.reviewCat("err")[0] == "err (3 0): crashing");
 
   ulong flushed = tl.flush();
   assert(flushed == 3, ss.format("%d", flushed));
-*/
 }
