@@ -13,6 +13,10 @@ public enum Triplean {
   Yes, Maybe, No
 }
 
+enum Purity {
+  Pure, Impure
+}
+
 enum Mutability IMut = Mutability.Immutable;
 enum Mutability Mut = Mutability.Mutable;
 enum Mutability Const = Mutability.Constant;

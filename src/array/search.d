@@ -55,10 +55,11 @@ private template SearchTarget(T, SearchTargeting ST = SearchTargeting.Single, dt
 struct SearchConfig(T, SearchMode M = SearchMode.First,
                     SearchTargeting ST = SearchTargeting.Single,
                     SearchOutput SO = SearchOutput.Index,
-                    dt.Mutability AM = dt.Mut) {
-  alias Self = SearchConfig!(T, M, ST, SO, AM);
+                    dt.Mutability AM = dt.Mut,
+                    dt.Purity P = dt.Purity.Pure) {
+  alias Self = SearchConfig!(T, M, ST, SO, AM, P);
   alias BaseType = T;
-  private static alias Remake(SearchMode m = M, SearchOutput so = SO, SearchTargeting st = ST, dt.Mutability am = M) = SearchConfig!(T, m, st, so, am);
+  private static alias Remake(SearchMode m = M, SearchOutput so = SO, SearchTargeting st = ST, dt.Mutability am = M, dt.Purity p = P) = SearchConfig!(T, m, st, so, am, p);
 
   static alias Output = SOT!(T, SO).Out;
 
@@ -66,6 +67,7 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
   static enum SearchMode MODE = M;
   static enum SearchTargeting TARGETING = ST;
   static enum dt.Mutability MUTABILITY = AM;
+  static enum dt.Purity PURITY = P;
 
   static assert(dl.imply(SO != SearchOutput.Index, ST != SearchTargeting.Single));
   static if (ST != SearchTargeting.Multi) {
@@ -85,11 +87,12 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
 
   alias InputTarget = SearchTarget!(T, ST, AM).Out;
 
-  static alias ChangeType(Ty) = SearchConfig!(Ty, M, ST, SO, AM);
-  static alias ChangeMode(SearchMode sm) = Remake!(sm, SO, ST, AM);
-  static alias ChangeOutput(SearchOutput so) = Remake!(M, so, ST, AM);
-  static alias ChangeTargeting(SearchTargeting st) = Remake!(M, SO, st, AM);
-  static alias ChangeArrayMutability(dt.Mutability am) = Remake!(M, SO, ST, am);
+  static alias ChangeType(Ty) = SearchConfig!(Ty, M, ST, SO, AM, P);
+  static alias ChangeMode(SearchMode sm) = Remake!(sm, SO, ST, AM, P);
+  static alias ChangeOutput(SearchOutput so) = Remake!(M, so, ST, AM, P);
+  static alias ChangeTargeting(SearchTargeting st) = Remake!(M, SO, st, AM, P);
+  static alias ChangeArrayMutability(dt.Mutability am) = Remake!(M, SO, ST, am, P);
+  static alias ChangePurity(dt.Purity p) = Remake!(M, SO, ST, AM, p);
 
   static if (M != SearchMode.First) {
     alias FindFirst = Self.ChangeMode!(SearchMode.First);
@@ -161,7 +164,7 @@ pure CFG.Return arraySearch(CFG)(CFG.InputArray ary, CFG.InputTarget target, CFG
        instead of them practically overlapping
   */
 
-  static assert(CFG.mangleof == SearchConfig!(CFG.BaseType, CFG.MODE, CFG.TARGETING, CFG.OUTPUT, CFG.MUTABILITY).mangleof);
+  static assert(CFG.mangleof == SearchConfig!(CFG.BaseType, CFG.MODE, CFG.TARGETING, CFG.OUTPUT, CFG.MUTABILITY, CFG.PURITY).mangleof);
   alias Ret = typeof(return);
   alias getOut = getOutput!(CFG.BaseType, CFG.OUTPUT, CFG.MUTABILITY);
 
@@ -348,3 +351,4 @@ unittest {
   assert(all(test, 6) == []);
 
 }
+
