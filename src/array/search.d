@@ -78,9 +78,9 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
 
   static assert(dl.imply(SO != SearchOutput.Index, ST != SearchTargeting.Single));
   static if (ST != SearchTargeting.Multi) {
-    alias Return = SearchOut!(M, T, SO).Out;
+    static alias Return = SearchOut!(M, T, SO).Out;
   } else {
-    alias Return = SearchOut!(M, T, SO).Out[];
+    static alias Return = SearchOut!(M, T, SO).Out[];
   }
 
   alias InputArray = dt.AsMut!(T, AM).Out[];
@@ -127,14 +127,12 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
   }
 
   static if (P == dt.Purity.Pure) {
-    static alias SearchSignature = pure Return function(InputArray, InputTarget, INth);
-    private static SearchSignature testsig = null;
+    private enum string PURE_STR = "pure";
   } else {
-    static alias SearchSignature = Return function(InputArray, InputTarget, INth);
-    private static SearchSignature testsig = null;
+    private enum string PURE_STR = "";
   }
 
-  static immutable pure Return function(InputArray, InputTarget, INth) searchFunc = (InputArray ary, InputTarget target, INth nth = DefaultNth) {
+  static mixin(PURE_STR) Return searchFunc(InputArray ary, InputTarget target, INth nth = DefaultNth) {
 
     /*
       Pretty sure I could of reused the same loop, using condititonal
@@ -232,7 +230,7 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
       }
 
     }
-  };
+  }
 }
 
 private SOT!(T, SO).Out getOutput(T, SearchOutput SO, dt.Mutability M)(dt.AsMut!(T, M).Out[]* ary, ulong index) {
