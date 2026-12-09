@@ -37,17 +37,25 @@ private template SearchOut(SearchMode SM, T, SearchOutput SO = SearchOutput.Inde
   else static if (SM == SMT.All) alias Out = immutable(Output)[];
 }
 
-private template SearchTarget(T, SearchTargeting ST = SearchTargeting.Single, dt.Mutability AM = dt.Mut) {
+private template SearchTarget(T, SearchTargeting ST = SearchTargeting.Single, dt.Mutability AM = dt.Mut, dt.Purity P = dt.Pure) {
   alias Trgt = SearchTargeting;
   static if (ST == Trgt.Single) {
     alias Out = T;
   } else static if (ST == Trgt.Multi) {
     alias Out = dt.AsMut!(T[], AM).Out;
   } else static if (ST == Trgt.Function) {
-    alias Out = pure bool function(T);
+    static if (P == dt.Purity.Pure) {
+      alias Out = pure bool function(T);
+    } else {
+      alias Out = bool function(T);
+    }
   } else {
     static assert(ST == Trgt.Delegate);
-    alias Out = pure bool delegate(T);
+    static if (P == dt.Purity.Pure) {
+      alias Out = pure bool delegate(T);
+    } else {
+      alias Out = bool delegate(T);
+    }
   }
 
 }
@@ -85,7 +93,7 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
     enum INth DefaultNth = 0;
   }
 
-  alias InputTarget = SearchTarget!(T, ST, AM).Out;
+  alias InputTarget = SearchTarget!(T, ST, AM, P).Out;
 
   static alias ChangeType(Ty) = SearchConfig!(Ty, M, ST, SO, AM, P);
   static alias ChangeMode(SearchMode sm) = Remake!(sm, SO, ST, AM, P);
@@ -116,6 +124,12 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
         return target(elem);
       }
     }
+  }
+
+  static if (P == dt.Purity.Pure) {
+    alias SearchSig = pure Return function(InputArray ary, InputTarget target, INth nth = DefaultNth);
+  } else {
+    alias SearchSig = Return function(InputArray ary, InputTarget target, INth nth = DefaultNth);
   }
 }
 
