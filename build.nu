@@ -8,11 +8,11 @@ def gather [path: string, ext: string] {
 
 const arg0 = path self;
 const selfdir = $arg0 | path dirname;
-def main [opt: string] {
+def main [opt: string, ve: int = 4] {
   let outpath = $"($selfdir)/bin/($opt).out"
   match $opt {
     "test" => {
-      dmd -main -color -unittest ...(gather $"($selfdir)/src" d) -of=($outpath) -verrors=1
+      dmd -main -color -unittest ...(gather $"($selfdir)/src" d) -of=($outpath) -verrors=($ve)
       ^($outpath)
     }
   }

@@ -132,7 +132,7 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
     private enum string PURE_STR = "";
   }
 
-  static mixin(PURE_STR) Return searchFunc(InputArray ary, InputTarget target, INth nth = DefaultNth) {
+  private enum string SRCH_FUNC_STR =  "Return searchFunc(InputArray ary, InputTarget target, INth nth = DefaultNth) {
 
     /*
       Pretty sure I could of reused the same loop, using condititonal
@@ -157,7 +157,7 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
     } else static if (TARGETING == SearchTargeting.Multi && MODE == SearchMode.Nth) {
       Ret ret = [];
       foreach (i, trgt; target) {
-        ret ~= arraySearch!(CFG.SingleSearch)(ary, trgt, nth[i]);
+        ret ~= arraySearch!(Self.SingleSearch)(ary, trgt, nth[i]);
       }
       return ret;
     } else {
@@ -172,7 +172,6 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
       };
 
       static if (MODE == SearchMode.First) {
-        pragma(msg, Self);
         foreach(i, elem; ary) {
           static assert(ST != SearchTargeting.Multi);
           if (check(elem, target)) {
@@ -230,7 +229,8 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
       }
 
     }
-  }
+  }";
+  mixin("static " ~ PURE_STR ~ " " ~ SRCH_FUNC_STR);
 }
 
 private SOT!(T, SO).Out getOutput(T, SearchOutput SO, dt.Mutability M)(dt.AsMut!(T, M).Out[]* ary, ulong index) {
