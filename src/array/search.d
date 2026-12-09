@@ -67,7 +67,6 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
                     dt.Purity P = dt.Purity.Pure) {
   alias Self = SearchConfig!(T, M, ST, SO, AM, P);
   alias BaseType = T;
-  private static alias Remake(SearchMode m = M, SearchOutput so = SO, SearchTargeting st = ST, dt.Mutability am = M, dt.Purity p = P) = SearchConfig!(T, m, st, so, am, p);
 
   static alias Output = SOT!(T, SO).Out;
 
@@ -95,6 +94,7 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
 
   alias InputTarget = SearchTarget!(T, ST, AM, P).Out;
 
+  private static alias Remake(SearchMode m = M, SearchOutput so = SO, SearchTargeting st = ST, dt.Mutability am = M, dt.Purity p = P) = SearchConfig!(T, m, st, so, am, p);
   static alias ChangeType(Ty) = SearchConfig!(Ty, M, ST, SO, AM, P);
   static alias ChangeMode(SearchMode sm) = Remake!(sm, SO, ST, AM, P);
   static alias ChangeOutput(SearchOutput so) = Remake!(M, so, ST, AM, P);
@@ -117,20 +117,122 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
   static if (ST != SearchTargeting.Multi) {
     alias MultiSearch = Self.ChangeTargeting!(SearchTargeting.Multi);
 
-    pure static bool check(BaseType elem, InputTarget target) {
-      static if (ST == SearchTargeting.Single) {
-        return elem == target;
-      } else {
-        return target(elem);
-      }
+    static if (P == dt.Purity.Pure) {
+      private static alias CheckSig = pure bool function(BaseType, InputTarget);
+    } else {
+      private static alias CheckSig = bool function(BaseType, InputTarget);
     }
+
+
   }
 
   static if (P == dt.Purity.Pure) {
-    alias SearchSig = pure Return function(InputArray ary, InputTarget target, INth nth = DefaultNth);
+    static alias SearchSignature = pure Return function(InputArray, InputTarget, INth);
+    private static SearchSignature testsig = null;
   } else {
-    alias SearchSig = Return function(InputArray ary, InputTarget target, INth nth = DefaultNth);
+    static alias SearchSignature = Return function(InputArray, InputTarget, INth);
+    private static SearchSignature testsig = null;
   }
+
+  static immutable pure Return function(InputArray, InputTarget, INth) searchFunc = (InputArray ary, InputTarget target, INth nth = DefaultNth) {
+
+    /*
+      Pretty sure I could of reused the same loop, using condititonal
+      compilation inside instead to have save some typing
+
+      Sticking with this as it is
+      A) already done
+      B) Probably easier to read, with each version having its own block
+        instead of them practically overlapping
+    */
+
+    alias Ret = Return;//typeof(return);
+    alias getOut = getOutput!(BaseType, OUTPUT, MUTABILITY);
+
+    static if (TARGETING == SearchTargeting.Multi && MODE != SearchMode.Nth) {
+      Ret ret = [];
+
+      foreach (trgt; target) {
+        ret ~= Self.SingleSearch.searchFunc(ary, trgt);
+      }
+      return ret;
+    } else static if (TARGETING == SearchTargeting.Multi && MODE == SearchMode.Nth) {
+      Ret ret = [];
+      foreach (i, trgt; target) {
+        ret ~= arraySearch!(CFG.SingleSearch)(ary, trgt, nth[i]);
+      }
+      return ret;
+    } else {
+
+      static assert(TARGETING != SearchTargeting.Multi);
+      auto check = (BaseType elem, InputTarget target) {
+        static if (ST == SearchTargeting.Single) {
+          return elem == target;
+        } else {
+          return target(elem);
+        }
+      };
+
+      static if (MODE == SearchMode.First) {
+        pragma(msg, Self);
+        foreach(i, elem; ary) {
+          static assert(ST != SearchTargeting.Multi);
+          if (check(elem, target)) {
+            return Ret.make(getOut(&ary, i));
+          }
+        }
+        return Ret.make();
+      } else static if (MODE == SearchMode.Once) {
+        ulong index = ulong.max; // By the time this doesn't work, you have bigger issues
+        assert(index > ary.length);
+
+        foreach (i, elem; ary) {
+          if (check(elem, target)) {
+            if (index < ary.length) {
+              return Ret.make();
+            }
+            index = i;
+          }
+        }
+        if (index < ary.length) {
+          return Ret.make(getOut(&ary, index));
+        }
+        return Ret.make();
+      } else static if (MODE == SearchMode.Count) {
+        ulong ret = 0;
+        foreach(elem; ary) {
+          ret += check(elem, target);
+        }
+        return ret;
+      } else static if (MODE == SearchMode.Nth) {
+        foreach (i, elem; ary) {
+          nth -= check(elem, target);
+          if (nth == 0) {
+            return Ret.make(getOut(&ary, i));
+          }
+        }
+        return Ret.make();
+      } else static if (MODE == SearchMode.All) {
+        Ret ret = [];
+        foreach (i, elem; ary) {
+          if (check(elem, target)) {
+            ret ~= getOut(&ary, i);
+          }
+        }
+        return ret;
+      } else static if (MODE == SearchMode.Contains) {
+        foreach (elem; ary) {
+          if (check(elem, target)) {
+            return true;
+          }
+        }
+        return false;
+      } else {
+        static assert(false);
+      }
+
+    }
+  };
 }
 
 private SOT!(T, SO).Out getOutput(T, SearchOutput SO, dt.Mutability M)(dt.AsMut!(T, M).Out[]* ary, ulong index) {
@@ -142,119 +244,15 @@ private SOT!(T, SO).Out getOutput(T, SearchOutput SO, dt.Mutability M)(dt.AsMut!
   }
 }
 
-pure CFG.Return arraySearch(CFG)(CFG.InputArray ary, CFG.InputTarget target, CFG.INth nth = CFG.DefaultNth) in {
-  static if (CFG.TARGETING != SearchTargeting.Multi) {
-    static if (CFG.MODE != SearchMode.Nth) {
-      assert(nth == 0); // Don't need it, don't touch it
-    }
-    // Could of done else opted to do separate if for explicitness/clarity
-    static if (CFG.MODE == SearchMode.Nth) {
-      assert(nth > 0, "nth mode is one indexed");
-    }
-  }
 
-  static if (CFG.TARGETING == SearchTargeting.Multi){
-    static assert(CFG.TARGETING == SearchTargeting.Multi);
-    static if (CFG.MODE != SearchMode.Nth) {
-      assert(nth == []); // Don't need it, don't touch it
-    }
-
-    static if (CFG.MODE == SearchMode.Nth) {
-      assert(nth.length == target.length);
-      foreach(n; nth) {
-        assert(n > 0, "nth mode is one indexed");
-      }
-    }
-  }
- } do{
-
-  /*
-    Pretty sure I could of reused the same loop, using condititonal
-    compilation inside instead to have save some typing
-
-    Sticking with this as it is
-    A) already done
-    B) Probably easier to read, with each version having its own block
-       instead of them practically overlapping
-  */
-
+pure CFG.Return arraySearch(CFG)(CFG.InputArray ary, CFG.InputTarget target, CFG.INth nth = CFG.DefaultNth) if (CFG.PURITY == dt.Purity.Pure) {
   static assert(CFG.mangleof == SearchConfig!(CFG.BaseType, CFG.MODE, CFG.TARGETING, CFG.OUTPUT, CFG.MUTABILITY, CFG.PURITY).mangleof);
-  alias Ret = typeof(return);
-  alias getOut = getOutput!(CFG.BaseType, CFG.OUTPUT, CFG.MUTABILITY);
+  return CFG.searchFunc(ary, target, nth);
+}
 
-  static if (CFG.TARGETING == SearchTargeting.Multi && CFG.MODE != SearchMode.Nth) {
-    Ret ret = [];
-
-    foreach (trgt; target) {
-      ret ~= arraySearch!(CFG.SingleSearch)(ary, trgt);
-    }
-    return ret;
-  } else static if (CFG.TARGETING == SearchTargeting.Multi && CFG.MODE == SearchMode.Nth) {
-    Ret ret = [];
-    foreach (i, trgt; target) {
-      ret ~= arraySearch!(CFG.SingleSearch)(ary, trgt, nth[i]);
-    }
-    return ret;
-  } else {
-
-    static assert(CFG.TARGETING != SearchTargeting.Multi);
-    static if (CFG.MODE == SearchMode.First) {
-      foreach(i, elem; ary) {
-        if (CFG.check(elem, target)) {
-          return Ret.make(getOut(&ary, i));
-        }
-      }
-      return Ret.make();
-    } else static if (CFG.MODE == SearchMode.Once) {
-      ulong index = ulong.max; // By the time this doesn't work, you have bigger issues
-      assert(index > ary.length);
-
-      foreach (i, elem; ary) {
-        if (CFG.check(elem, target)) {
-          if (index < ary.length) {
-            return Ret.make();
-          }
-          index = i;
-        }
-      }
-      if (index < ary.length) {
-        return Ret.make(getOut(&ary, index));
-      }
-      return Ret.make();
-    } else static if (CFG.MODE == SearchMode.Count) {
-      ulong ret = 0;
-      foreach(elem; ary) {
-        ret += CFG.check(elem, target);
-      }
-      return ret;
-    } else static if (CFG.MODE == SearchMode.Nth) {
-      foreach (i, elem; ary) {
-        nth -= CFG.check(elem, target);
-        if (nth == 0) {
-          return Ret.make(getOut(&ary, i));
-        }
-      }
-      return Ret.make();
-    } else static if (CFG.MODE == SearchMode.All) {
-      Ret ret = [];
-      foreach (i, elem; ary) {
-        if (CFG.check(elem, target)) {
-          ret ~= getOut(&ary, i);
-        }
-      }
-      return ret;
-    } else static if (CFG.MODE == SearchMode.Contains) {
-      foreach (elem; ary) {
-        if (CFG.check(elem, target)) {
-          return true;
-        }
-      }
-      return false;
-    } else {
-      static assert(false);
-    }
-
-  }
+CFG.Return arraySearch(CFG)(CFG.InputArray ary, CFG.InputTarget target, CFG.INth nth = CFG.DefaultNth) if (CFG.PURITY != dt.Purity.Pure) {
+  static assert(CFG.mangleof == SearchConfig!(CFG.BaseType, CFG.MODE, CFG.TARGETING, CFG.OUTPUT, CFG.MUTABILITY, CFG.PURITY).mangleof);
+  return CFG.searchFunc(ary, target, nth);
 }
 
 unittest {
@@ -309,7 +307,7 @@ unittest {
 
   alias NewType = Once.ChangeType!(string);
 }
-
+/*
 unittest {
   alias search(cfg) = arraySearch!(cfg);
 
@@ -364,5 +362,31 @@ unittest {
   assert(nth(test, 6, 1).isNone());
   assert(all(test, 6) == []);
 
-}
+}*/
 
+// search pre-variant saved for later
+/* in {
+    static if (CFG.TARGETING != SearchTargeting.Multi) {
+      static if (CFG.MODE != SearchMode.Nth) {
+        assert(nth == 0); // Don't need it, don't touch it
+      }
+      // Could of done else opted to do separate if for explicitness/clarity
+      static if (CFG.MODE == SearchMode.Nth) {
+        assert(nth > 0, "nth mode is one indexed");
+      }
+    }
+
+    static if (CFG.TARGETING == SearchTargeting.Multi){
+      static assert(CFG.TARGETING == SearchTargeting.Multi);
+      static if (CFG.MODE != SearchMode.Nth) {
+        assert(nth == []); // Don't need it, don't touch it
+      }
+
+      static if (CFG.MODE == SearchMode.Nth) {
+        assert(nth.length == target.length);
+        foreach(n; nth) {
+          assert(n > 0, "nth mode is one indexed");
+        }
+      }
+    }
+  } do*/

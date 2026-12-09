@@ -43,3 +43,10 @@ template AsMut(T, Mutability m) {
     alias Out = const(T);
   }
 }
+
+unittest {
+  //ulong inc(ulong i) {return i +1;}
+  alias IncType = pure ulong function(ulong);
+  IncType incer = (ulong i) {return i + 1;};
+  pragma(msg, "inc type here?");
+}

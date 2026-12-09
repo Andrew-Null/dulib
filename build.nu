@@ -12,7 +12,7 @@ def main [opt: string] {
   let outpath = $"($selfdir)/bin/($opt).out"
   match $opt {
     "test" => {
-      dmd -main -color -unittest ...(gather $"($selfdir)/src" d) -of=($outpath)
+      dmd -main -color -unittest ...(gather $"($selfdir)/src" d) -of=($outpath) -verrors=1
       ^($outpath)
     }
   }
