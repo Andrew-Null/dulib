@@ -305,7 +305,7 @@ unittest {
 
   alias NewType = Once.ChangeType!(string);
 }
-/*
+
 unittest {
   alias search(cfg) = arraySearch!(cfg);
 
@@ -360,7 +360,7 @@ unittest {
   assert(nth(test, 6, 1).isNone());
   assert(all(test, 6) == []);
 
-}*/
+}
 
 // search pre-variant saved for later
 /* in {
