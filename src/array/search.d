@@ -132,7 +132,31 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
     private enum string PURE_STR = "";
   }
 
-  private enum string SRCH_FUNC_STR =  "Return searchFunc(InputArray ary, InputTarget target, INth nth = DefaultNth) {
+  private enum string SRCH_FUNC_STR =  "Return searchFunc(InputArray ary, InputTarget target, INth nth = DefaultNth) in {
+    static if (TARGETING != SearchTargeting.Multi) {
+      static if (MODE != SearchMode.Nth) {
+        assert(nth == 0); // Don't need it, don't touch it
+      }
+      // Could of done else opted to do separate if for explicitness/clarity
+      static if (MODE == SearchMode.Nth) {
+        assert(nth > 0, \"nth mode is one indexed\");
+      }
+    }
+
+    static if (TARGETING == SearchTargeting.Multi){
+      static assert(TARGETING == SearchTargeting.Multi);
+      static if (MODE != SearchMode.Nth) {
+        assert(nth == []); // Don't need it, don't touch it
+      }
+
+      static if (MODE == SearchMode.Nth) {
+        assert(nth.length == target.length);
+        foreach(n; nth) {
+          assert(n > 0, \"nth mode is one indexed\");
+        }
+      }
+    }
+  } do {
 
     /*
       Pretty sure I could of reused the same loop, using condititonal
@@ -363,28 +387,4 @@ unittest {
 }
 
 // search pre-variant saved for later
-/* in {
-    static if (CFG.TARGETING != SearchTargeting.Multi) {
-      static if (CFG.MODE != SearchMode.Nth) {
-        assert(nth == 0); // Don't need it, don't touch it
-      }
-      // Could of done else opted to do separate if for explicitness/clarity
-      static if (CFG.MODE == SearchMode.Nth) {
-        assert(nth > 0, "nth mode is one indexed");
-      }
-    }
-
-    static if (CFG.TARGETING == SearchTargeting.Multi){
-      static assert(CFG.TARGETING == SearchTargeting.Multi);
-      static if (CFG.MODE != SearchMode.Nth) {
-        assert(nth == []); // Don't need it, don't touch it
-      }
-
-      static if (CFG.MODE == SearchMode.Nth) {
-        assert(nth.length == target.length);
-        foreach(n; nth) {
-          assert(n > 0, "nth mode is one indexed");
-        }
-      }
-    }
-  } do*/
+/* */
