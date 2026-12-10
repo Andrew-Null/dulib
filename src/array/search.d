@@ -132,6 +132,17 @@ struct SearchConfig(T, SearchMode M = SearchMode.First,
     private enum string PURE_STR = "";
   }
 
+  /*
+    I want it known I hate this solution, but for whatever reason I couldn't get
+    aliases and lambdas working as a way of specifying purity
+    I even tried just mixing in the 'pure' keyword into the function signature,
+    but alas that failed as well
+
+    This is going to make any (hopefully strictly hypothetical) futue expansion
+    and debugging more annoying
+
+    Again not the solution I wanted, but the brute force solution that works
+  */
   private enum string SRCH_FUNC_STR =  "Return searchFunc(InputArray ary, InputTarget target, INth nth = DefaultNth) in {
     static if (TARGETING != SearchTargeting.Multi) {
       static if (MODE != SearchMode.Nth) {
@@ -277,7 +288,7 @@ CFG.Return arraySearch(CFG)(CFG.InputArray ary, CFG.InputTarget target, CFG.INth
   return CFG.searchFunc(ary, target, nth);
 }
 
-unittest {
+pure unittest {
   alias search(cfg) = arraySearch!(cfg);
 
   alias Once = SearchConfig!(ulong, SearchMode.Once, SearchTargeting.Multi);
@@ -330,7 +341,7 @@ unittest {
   alias NewType = Once.ChangeType!(string);
 }
 
-unittest {
+pure unittest {
   alias search(cfg) = arraySearch!(cfg);
 
   alias Once = SearchConfig!(ulong, SearchMode.Once);
@@ -385,6 +396,3 @@ unittest {
   assert(all(test, 6) == []);
 
 }
-
-// search pre-variant saved for later
-/* */
