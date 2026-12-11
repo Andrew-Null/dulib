@@ -396,3 +396,30 @@ pure unittest {
   assert(all(test, 6) == []);
 
 }
+
+pure unittest {
+  alias search(cfg) = arraySearch!(cfg);
+
+  alias Once = SearchConfig!(ulong, SearchMode.Once, SearchTargeting.Delegate);
+  alias First = Once.ChangeMode!(SearchMode.First);
+  alias Count = Once.ChangeMode!(SearchMode.Count);
+  alias Nth = Once.ChangeMode!(SearchMode.Nth);
+  alias All = Once.ChangeMode!(SearchMode.All);
+  alias Contains = Once.ChangeMode!(SearchMode.Contains);
+
+
+  pure bool targeting(ulong elem) {
+    return elem >= 8;
+  }
+
+  enum ulong[] data = [0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15, 0, 16];
+  immutable(ulong) cnt = search!(Count)(data, &targeting);
+  assert(cnt == 9);
+
+  immutable(ulong)[] dexes = search!(All)(data, &targeting);
+  assert(dexes.length == cnt);
+  foreach(dex;dexes) {
+    assert(targeting(dex));
+    assert((dex & 1) == 0);
+  }
+}
