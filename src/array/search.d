@@ -446,6 +446,7 @@ pure unittest {
 
 
   enum ulong[] data = [0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15, 0, 16];
+
   //should each fail to compile for different reasons
   //immutable(ulong) cnt = search!(Count)(data, &ptargeting);
   //immutable(ulong) cnt = search!(Count)(data, &targeting);

@@ -67,11 +67,11 @@ struct Log {
   }
 }
 
-class Logger {
+class Logger(ID = string) {
   alias LogPair = dtp.Duo!(ulong, Log[], "cfg", "logs", dt.Mut);
   alias Logs = LogPair[string];
   Logs logs;
-  dg.LogCategory[] cats;
+  dg.LogCategory!(ID)[] cats;
   ulong[] orderTracker;
 
   pure ulong orderSum() {
@@ -87,18 +87,18 @@ class Logger {
     assert(this.cats.length == this.orderTracker.length);
 
     foreach(i, cat; this.cats) {
-      foreach(log; this.logs[cat.name].logs) {
+      foreach(log; this.logs[cat.id].logs) {
         assert(log.checkStampType(this.cats[i].stamp));
       }
 
-      assert(this.logs[cat.name].cfg == i); // should remain synced
+      assert(this.logs[cat.id].cfg == i); // should remain synced
     }
   }
 
-  private static pure Logs initLogs(dg.LogCategory[] cats) {
+  private static pure Logs initLogs(dg.LogCategory!(ID)[] cats) {
     Logs ret;
     foreach (dex, cat; cats) {
-      ret[cat.name] = LogPair(dex, []);
+      ret[cat.id] = LogPair(dex, []);
     }
 
     return ret;
@@ -113,15 +113,15 @@ class Logger {
     return ret;
   }
 
-  private pure this(dg.LogCategory[] lcs) {
+  private pure this(dg.LogCategory!(ID)[] lcs) {
     this.logs = initLogs(lcs);
     this.cats = lcs;
     this.orderTracker = initOrder(lcs.length);
   }
 
-  static dtmo.Option!(Logger) make(dg.LogCategory[] cats) {
+  static dtmo.Option!(Logger) make(dg.LogCategory!(ID)[] cats) {
     alias Ret = typeof(return);
-    if (dg.LogCategory.nameOverlap(cats)) {
+    if (dg.LogCategory!(ID).nameOverlap(cats)) {
       return Ret.make();
     }
 
@@ -130,7 +130,7 @@ class Logger {
 
   pure bool isCategory(string cat) {
     foreach(cur; this.cats) {
-      if (cur.name == cat) {
+      if (cur.id == cat) {
         return true;
       }
     }
@@ -140,11 +140,11 @@ class Logger {
   pure private ulong getCatDex(string cat) out(d; d < this.cats.length) {
     assert(isCategory(cat));
 
-    pure bool delegate(dg.LogCategory) targeting = (dg.LogCategory c) {
-      return c.name == cat;
+    pure bool delegate(dg.LogCategory!(ID)) targeting = (dg.LogCategory!(ID) c) {
+      return c.id == cat;
     };
 
-    alias CFG = das.SearchConfig!(dg.LogCategory).ChangeMode!(das.SearchMode.Once).ChangeTargeting!(das.SearchTargeting.Delegate);
+    alias CFG = das.SearchConfig!(dg.LogCategory!(ID)).ChangeMode!(das.SearchMode.Once).ChangeTargeting!(das.SearchTargeting.Delegate);
     auto once = das.arraySearch!(CFG)(this.cats, targeting);
     assert(once.isSome());
     return once.get();
@@ -205,8 +205,8 @@ class Logger {
     }
   }
 
-  private const pure string getCat(ulong cat) in (cat < this.cats.length) {
-    return this.cats[cat].name;
+  private const pure ID getCat(ulong cat) in (cat < this.cats.length) {
+    return this.cats[cat].id;
   }
 
   private ulong _flushcat(ulong cat) in (cat < this.cats.length) {
@@ -257,18 +257,19 @@ unittest {
   alias LD = dg.LogDestination;
 
   enum string[] testCNames = ["info", "debug", "err"];
-  dg.LogCategory[] testCats = [];
+  alias LCat = dg.LogCategory!(string);
+  LCat[] testCats = [];
   foreach (name; testCNames) {
-    testCats ~= dg.LogCategory(name, LD.makeNone(), Stamp.Order);
+    testCats ~= dg.LogCategory!(string)(name, LD.makeNone(), Stamp.Order);
   }
 
   assert(testCNames.length == testCats.length);
 
 
 
-  Logger tl = Logger.make(testCats).get();
-  assert(Logger.make([dg.LogCategory("overlap", LD.makeNone(), Stamp.Order),
-                      dg.LogCategory("overlap", LD.makeNone(), Stamp.Time)]).isNone());
+  Logger!() tl = Logger!().make(testCats).get();
+  assert(Logger!(string).make([LCat("overlap", LD.makeNone(), Stamp.Order),
+                      LCat("overlap", LD.makeNone(), Stamp.Time)]).isNone());
 
   assert(tl.logln("info", "info log msg"));
 
