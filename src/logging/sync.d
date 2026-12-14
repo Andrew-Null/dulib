@@ -77,6 +77,15 @@ class Logger(ID) {
   Logs logs;
   dg.LogCategory!(ID)[ID_CNT] cats;
   ulong[] orderTracker;
+  immutable(string function(ID) pure) idStr = &defaultConverter;
+
+  static pure string defaultConverter(ID i) {
+    final switch(i) {
+      static foreach(e; st.EnumMembers!(ID)) {
+        case e: return e.stringof;
+      }
+    }
+  }
 
 
   pure ulong orderSum() {
@@ -117,14 +126,6 @@ class Logger(ID) {
     }
 
     return ret;
-  }
-
-  private static pure string idStr(ID id) {
-    final switch(id) {
-      static foreach(e; st.EnumMembers!(ID)) {
-        case e: return e.stringof;
-      }
-    }
   }
 
   private pure this(dg.LogCategory!(ID)[ID_CNT] lcs) {
@@ -198,7 +199,7 @@ class Logger(ID) {
   }
 
   private void flushln(ulong cat, string log) in (cat < this.cats.length) {
-    this.cats[cat].dst.writeln(idStr(this.getCat(cat)) ~ ": " ~ log);
+    this.cats[cat].dst.writeln(this.idStr(this.getCat(cat)) ~ ": " ~ log);
   }
 
   Conf logln(ID cat, string msg) {
@@ -218,7 +219,7 @@ class Logger(ID) {
     const auto curcat = this.logs[catid].logs;
     ulong ret = curcat.length;
     foreach(log; curcat) {
-      this.flushln(cat, log.format(idStr(catid)));
+      this.flushln(cat, log.format(this.idStr(catid)));
     }
 
     this.logs[catid].logs = [];
@@ -242,7 +243,7 @@ class Logger(ID) {
       string[] ret;
 
       foreach(log; this.logs[cat].logs) {
-        ret ~= log.format(idStr(cat));
+        ret ~= log.format(this.idStr(cat));
       }
 
       return ret;
@@ -259,6 +260,7 @@ unittest {
   }
 
   alias LCat = dg.LogCategory!(TestCats);
+  alias TLog = Logger!(TestCats);
   LCat[] testCats = [];
   foreach (name; st.EnumMembers!(TestCats)) {
     Stamp s = Stamp.Order;
@@ -268,11 +270,10 @@ unittest {
     testCats ~= dg.LogCategory!(TestCats)(name, LD.makeNone(), Stamp.Order);
   }
 
-  assert(Logger!(TestCats).ID_CNT == testCats.length);
+  assert(TLog.ID_CNT == testCats.length);
 
 
-
-  Logger!(TestCats) tl = Logger!(TestCats).make(testCats[0..Logger!(TestCats).ID_CNT]).get();
+  TLog tl = TLog.make(testCats[0..Logger!(TestCats).ID_CNT]).get();
   //assert(Logger!(string).make([LCat("overlap", LD.makeNone(), Stamp.Order),
   //                    LCat("overlap", LD.makeNone(), Stamp.Time)]).isNone());
 
