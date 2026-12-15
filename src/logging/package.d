@@ -174,27 +174,27 @@ struct UnixStamp {
 
 }
 
-struct LogCategory(ID) {
-  immutable(ID) id;
+struct LogCategory {
+  immutable(string) name;
   immutable(LogDestination) dst;
   immutable(Stamp) stamp;
 
-  this(ID n, LogDestination d, Stamp s) {
-    this.id = n;
+  this(string n, LogDestination d, Stamp s) {
+    this.name = n;
     this.dst = d;
     this.stamp = s;
   }
 
-  static bool nameOverlap(LogCategory!(ID)[] ary) {
+  static bool nameOverlap(LogCategory[] ary) {
     if (ary.length <= 1) {
       return false;
     }
 
     foreach(dex, cat; ary) {
-      ID name = ary[dex].id;
+      string name = ary[dex].name;
 
       foreach(c; ary[(dex+1)..$]) {
-        if (c.id == name) {
+        if (c.name == name) {
           return true;
         }
       }
