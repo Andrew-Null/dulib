@@ -1,5 +1,15 @@
 module dulib.logging.sync;
 
+/*
+  Enums vs strings is a matter of safety and confidence vs flexibility at least
+  for the moment I think I am landing on the side of flexibility
+
+  Ranging fromm truly dynamic categories to even given loggers being
+  interchangeable
+
+  So for the moment I will leave this here
+*/
+
 import sio = std.stdio;
 import sf = std.file;
 import sds = std.datetime.systime;
