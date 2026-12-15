@@ -4,7 +4,6 @@ import sio = std.stdio;
 import sf = std.file;
 import sds = std.datetime.systime;
 import ss = std.string;
-import st = std.traits;
 
 import das = dulib.array.search;
 import dtp = dulib.types.pair;
@@ -68,25 +67,12 @@ struct Log {
   }
 }
 
-class Logger(ID) {
+class Logger {
   alias LogPair = dtp.Duo!(ulong, Log[], "cfg", "logs", dt.Mut);
-  alias Logs = LogPair[ID];
-
-  static enum ID_CNT = st.EnumMembers!(ID).length;
-
+  alias Logs = LogPair[string];
   Logs logs;
-  dg.LogCategory!(ID)[ID_CNT] cats;
+  dg.LogCategory[] cats;
   ulong[] orderTracker;
-  immutable(string function(ID) pure) idStr = &defaultConverter;
-
-  static pure string defaultConverter(ID i) {
-    final switch(i) {
-      static foreach(e; st.EnumMembers!(ID)) {
-        case e: return e.stringof;
-      }
-    }
-  }
-
 
   pure ulong orderSum() {
     ulong ret = this.orderTracker[0];
@@ -98,22 +84,21 @@ class Logger(ID) {
   }
 
   invariant {
-    static assert(is(ID == enum));
     assert(this.cats.length == this.orderTracker.length);
 
     foreach(i, cat; this.cats) {
-      foreach(log; this.logs[cat.id].logs) {
+      foreach(log; this.logs[cat.name].logs) {
         assert(log.checkStampType(this.cats[i].stamp));
       }
 
-      assert(this.logs[cat.id].cfg == i); // should remain synced
+      assert(this.logs[cat.name].cfg == i); // should remain synced
     }
   }
 
-  private static pure Logs initLogs() {
+  private static pure Logs initLogs(dg.LogCategory[] cats) {
     Logs ret;
-    foreach (dex, cat; st.EnumMembers!(ID)) {
-      ret[cat] = LogPair(dex, []);
+    foreach (dex, cat; cats) {
+      ret[cat.name] = LogPair(dex, []);
     }
 
     return ret;
@@ -128,50 +113,56 @@ class Logger(ID) {
     return ret;
   }
 
-  private pure this(dg.LogCategory!(ID)[ID_CNT] lcs) {
-    this.logs = initLogs();
+  private pure this(dg.LogCategory[] lcs) {
+    this.logs = initLogs(lcs);
     this.cats = lcs;
     this.orderTracker = initOrder(lcs.length);
   }
 
-  static dtmo.Option!(Logger) make(dg.LogCategory!(ID)[ID_CNT] cats) {
+  static dtmo.Option!(Logger) make(dg.LogCategory[] cats) {
     alias Ret = typeof(return);
-    if (dg.LogCategory!(ID).nameOverlap(cats)) {
+    if (dg.LogCategory.nameOverlap(cats)) {
       return Ret.make();
     }
 
     return Ret.make(new Logger(cats));
   }
 
-  //pure bool isCategory() {
-  //  foreach(cur; this.cats) {
-  //    if (cur.id == cat) {
-  //      return true;
-  //    }
-  //  }
-  //  return false;
-  //}
+  pure bool isCategory(string cat) {
+    foreach(cur; this.cats) {
+      if (cur.name == cat) {
+        return true;
+      }
+    }
+    return false;
+  }
 
-  pure private ulong getCatDex(ID cat) out(d; d < ID_CNT) {
+  pure private ulong getCatDex(string cat) out(d; d < this.cats.length) {
+    assert(isCategory(cat));
 
-    pure bool delegate(dg.LogCategory!(ID)) targeting = (dg.LogCategory!(ID) c) {
-      return c.id == cat;
+    pure bool delegate(dg.LogCategory) targeting = (dg.LogCategory c) {
+      return c.name == cat;
     };
 
-    alias CFG = das.SearchConfig!(dg.LogCategory!(ID)).ChangeMode!(das.SearchMode.Once).ChangeTargeting!(das.SearchTargeting.Delegate);
+    alias CFG = das.SearchConfig!(dg.LogCategory).ChangeMode!(das.SearchMode.Once).ChangeTargeting!(das.SearchTargeting.Delegate);
     auto once = das.arraySearch!(CFG)(this.cats, targeting);
     assert(once.isSome());
     return once.get();
   }
 
-  pure void incOrder(ID cat) {
+  pure void incOrder(string cat) {
+    assert(isCategory(cat));
     immutable(ulong) index = getCatDex(cat);
     this.orderTracker[index] += 1;
   }
 
   private alias Conf = dt.Confirmation;
 
-  pure Conf logln(Stamp tag)(ID cat, string msg) if (tag != dg.Stamp.Time) {
+  pure Conf logln(Stamp tag)(string cat, string msg) if (tag != dg.Stamp.Time) {
+    if (!isCategory(cat)) {
+      return Conf.Failure;
+    }
+
     immutable(ulong) index = getCatDex(cat);
     if (this.cats[index].stamp != tag) {
       return Conf.Failure;
@@ -188,7 +179,11 @@ class Logger(ID) {
     return Conf.Success;
   }
 
-  Conf logln(Stamp tag)(ID cat, string msg) if (tag == dg.Stamp.Time) {
+  Conf logln(Stamp tag)(string cat, string msg) if (tag == dg.Stamp.Time) {
+    if (!isCategory(cat)) {
+      return Conf.Failure;
+    }
+
     immutable(ulong) index = getCatDex(cat);
     if (this.cats[index].stamp != tag) {
       return Conf.Failure;
@@ -199,10 +194,10 @@ class Logger(ID) {
   }
 
   private void flushln(ulong cat, string log) in (cat < this.cats.length) {
-    this.cats[cat].dst.writeln(this.idStr(this.getCat(cat)) ~ ": " ~ log);
+    this.cats[cat].dst.writeln(this.getCat(cat) ~ ": " ~ log);
   }
 
-  Conf logln(ID cat, string msg) {
+  Conf logln(string cat, string msg) {
     final switch(this.cats[getCatDex(cat)].stamp) {
       static foreach(ss; ["Order", "Time", "None"]) {
         mixin("case Stamp.", ss, ": return logln!(Stamp.", ss,")(cat, msg);");
@@ -210,19 +205,19 @@ class Logger(ID) {
     }
   }
 
-  private const pure ID getCat(ulong cat) in (cat < this.cats.length) {
-    return this.cats[cat].id;
+  private const pure string getCat(ulong cat) in (cat < this.cats.length) {
+    return this.cats[cat].name;
   }
 
   private ulong _flushcat(ulong cat) in (cat < this.cats.length) {
-    const ID catid = this.getCat(cat);
-    const auto curcat = this.logs[catid].logs;
+    const string catname = this.getCat(cat);
+    const auto curcat = this.logs[catname].logs;
     ulong ret = curcat.length;
     foreach(log; curcat) {
-      this.flushln(cat, log.format(this.idStr(catid)));
+      this.flushln(cat, log.format(catname));
     }
 
-    this.logs[catid].logs = [];
+    this.logs[catname].logs = [];
     return ret;
   }
 
@@ -234,16 +229,22 @@ class Logger(ID) {
     return ret;
   }
 
-  ulong flushcat(ID cat) {
-    return this._flushcat(getCatDex(cat));
+  dtmo.Option!(ulong) flushcat(string cat) {
+    if (!isCategory(cat)) {
+      return dtmo.Option!(ulong).make();
+    }
+
+    immutable(ulong) index = getCatDex(cat);
+    return dtmo.Option!(ulong).make(this._flushcat(index));
   }
 
   version(unittest) {
-    pure string[] reviewCat(ID cat) {
+    pure string[] reviewCat(string cat) {
+      assert(isCategory(cat));
       string[] ret;
 
       foreach(log; this.logs[cat].logs) {
-        ret ~= log.format(this.idStr(cat));
+        ret ~= log.format(cat);
       }
 
       return ret;
@@ -255,30 +256,20 @@ unittest {
   import ss = std.string;
   alias LD = dg.LogDestination;
 
-  enum TestCats {
-    None, Order, Other
+  enum string[] testCNames = ["info", "debug", "err"];
+  dg.LogCategory[] testCats = [];
+  foreach (name; testCNames) {
+    testCats ~= dg.LogCategory(name, LD.makeNone(), Stamp.Order);
   }
 
-  alias LCat = dg.LogCategory!(TestCats);
-  alias TLog = Logger!(TestCats);
-  LCat[] testCats = [];
-  foreach (name; st.EnumMembers!(TestCats)) {
-    Stamp s = Stamp.Order;
-    if (name == TestCats.None) {
-      s = Stamp.None;
-    }
-    testCats ~= dg.LogCategory!(TestCats)(name, LD.makeNone(), Stamp.Order);
-  }
-
-  assert(TLog.ID_CNT == testCats.length);
+  assert(testCNames.length == testCats.length);
 
 
-  TLog tl = TLog.make(testCats[0..Logger!(TestCats).ID_CNT]).get();
-  //assert(Logger!(string).make([LCat("overlap", LD.makeNone(), Stamp.Order),
-  //                    LCat("overlap", LD.makeNone(), Stamp.Time)]).isNone());
 
-  enum O1 = TestCats.Order;
-  enum O2 = TestCats.Other; /*
+  Logger tl = Logger.make(testCats).get();
+  assert(Logger.make([dg.LogCategory("overlap", LD.makeNone(), Stamp.Order),
+                      dg.LogCategory("overlap", LD.makeNone(), Stamp.Time)]).isNone());
+
   assert(tl.logln("info", "info log msg"));
 
   auto f1 = tl.flushcat("info");
@@ -307,5 +298,4 @@ unittest {
 
   ulong flushed = tl.flush();
   assert(flushed == 4, ss.format("%d", flushed));
- */
 }
