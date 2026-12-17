@@ -86,9 +86,10 @@ struct CirQueuelarBuffer(T) {
     this.used -= 1;
     this.start += 1;
 
+    // branchless
     ulong mul = this.used != 0;
     assert((mul == 0) || (mul == 1));
-    this.start *= mul;
+    this.start *= mul; // reset start if used is zero
     assert(dl.imply(this.used == 0, this.start == 0));
 
     return Ret.make(ret);
