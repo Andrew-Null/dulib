@@ -52,10 +52,11 @@ struct CirQueuelarBuffer(T) {
   pure dtmr.Result!(T, IndexErr) get(ulong want) {
     alias Ret = typeof(return);
     alias IE = IndexErr;
-    if (want > this.used) {
-      return Ret.makeError(IE.ExceedsUsed);
-    } else if (want > this.cb.length) {
+    if (want >= this.cb.length) {
       return Ret.makeError(IE.ExceedsCapacity);
+    }
+    else if (want >= this.used) {
+      return Ret.makeError(IE.ExceedsUsed);
     }
     return Ret.makeOkay(this.index(want));
   }
@@ -81,9 +82,14 @@ struct CirQueuelarBuffer(T) {
       return Ret.make();
     }
 
+    T ret = this.index(this.start);
     this.used -= 1;
-    T ret = this.index(this.used);
-    this.start *= this.used != 0;
+    this.start += 1;
+
+    ulong mul = this.used != 0;
+    assert((mul == 0) || (mul == 1));
+    this.start *= mul;
+    assert(dl.imply(this.used == 0, this.start == 0));
 
     return Ret.make(ret);
   }
@@ -114,8 +120,37 @@ struct CirQueuelarBuffer(T) {
 
 alias CQB(T) = CirQueuelarBuffer!(T);
 
-unittest {
+pure unittest {
+  import sio = std.stdio;
   alias TB = CQB!(ulong);
 
   TB tb = TB(8);
+
+  auto p1 = tb.push(0);
+  assert(p1.isSome());
+  assert(p1.get() == 7);
+
+  auto g1 = tb.get(0);
+  assert(g1.isOkay());
+  assert(g1.getOkay() == 0);
+
+  auto g2 = tb.get(1);
+  assert(g2.isError());
+  assert(g2.getError == IndexErr.ExceedsUsed);
+
+  auto g3 = tb.get(9);
+  assert(g3.isError());
+  assert(g3.getError == IndexErr.ExceedsCapacity);
+
+  auto p2 = tb.push(1);
+  assert(p2.isSome());
+  assert(p2.get() == 6);
+
+  auto d1 = tb.pop();
+  assert(d1.isSome());
+  assert(d1.get() == 0);
+
+  auto g4 = tb.get(0);
+  assert(g4.isOkay());
+  assert(g4.getOkay() == 1);
 }
