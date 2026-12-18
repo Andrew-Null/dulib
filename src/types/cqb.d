@@ -16,9 +16,9 @@ pure ulong step(ulong ssize = 64)(ulong c) out(r; dl.imply(ssize > 0, r > c)) {
   return c + ssize;
 }
 
-public pure dt.Confirmation expandQueue(T)(CirQueuelarBuffer!(T)* qb, ExpSig es = &twice) {
+public pure ExpandResult expandQueue(T)(CirQueuelarBuffer!(T)* qb, ExpSig es = &twice) {
   if (qb == null) {
-    return dt.Confirmation.Failure;
+    return ExpandResult.NullPtr;
   }
   return CirQueuelarBuffer!(T).expand(qb, es);
 }
@@ -35,6 +35,10 @@ struct Status {
 
 enum IndexErr {
   ExceedsUsed, ExceedsCapacity
+}
+
+enum ExpandResult {
+  NullPtr, MemErr, FuncErr, Success
 }
 
 /*
@@ -118,21 +122,29 @@ struct CirQueuelarBuffer(T) {
     return Status(this.used, this.rem(), this.cb.length);
   }
 
-  static dt.Confirmation expand(Self* src, ExpSig ef) out(r; src.report().capacity >= src.report().used) {
+  static ExpandResult expand(Self* src, ExpSig ef) out(r; src.report().capacity >= src.report().used) {
     alias Ret = typeof(return);
     immutable(ulong) neoCap = ef(src.cb.length);
     if (neoCap <= src.used) {
-      return dt.Confirmation.Failure;
+      return ExpandResult.FuncErr;
+    } else if (src == null) {
+      return ExpandResult.NullPtr;
     }
 
-    T[] neoBuf = new T[](neoCap);
+    T[] neoBuf = [];
+    try {
+       neoBuf = new T[](neoCap);
+    } catch (Error e) {
+      return ExpandResult.MemErr;
+    }
+
     for (ulong dex = 0; dex < src.used; dex++) {
       neoBuf[dex] = src.index(dex);
     }
     src.cb = neoBuf;
     src.start = 0;
 
-    return dt.Confirmation.Success;
+    return ExpandResult.Success;
   }
 
   alias push = enqueue;
@@ -199,7 +211,7 @@ unittest {
   //For sake of tagging the prior testing as pure, might be worth splitting what
   //comes next into a different test block
   auto ocb = tb.cb;
-  expandQueue(&tb);
+  assert(expandQueue(&tb) == ExpandResult.Success);
   assert(ocb != tb.cb);
   Status er = tb.report();
   assert((or.capacity << 1) == er.capacity);
