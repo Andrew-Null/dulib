@@ -37,6 +37,13 @@ enum IndexErr {
   ExceedsUsed, ExceedsCapacity
 }
 
+/*
+  Don't expect to do too many . . . collection data structures, as I imagine
+  Phobos has that covered. Just felt implementing one of these
+
+  Might do some of the more complicated ones (ie Red-Black or B tree) as a
+  learning experience
+*/
 struct CirQueuelarBuffer(T) {
   alias Self = CirQueuelarBuffer!(T);
   private ulong start = 0, used = 0;
@@ -133,6 +140,8 @@ struct CirQueuelarBuffer(T) {
 }
 
 alias CQB(T) = CirQueuelarBuffer!(T);
+alias RingQueue(T) = CQB!(T);
+alias RingBuffer(T) = CQB!(T);
 
 unittest {
   import sio = std.stdio;
@@ -187,6 +196,8 @@ unittest {
     assert(g.getOkay() == (dex+1));
   }
 
+  //For sake of tagging the prior testing as pure, might be worth splitting what
+  //comes next into a different test block
   auto ocb = tb.cb;
   expandQueue(&tb);
   assert(ocb != tb.cb);
