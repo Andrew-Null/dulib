@@ -18,7 +18,7 @@ pure ulong step(ulong ssize = 64)(ulong c) out(r; dl.imply(ssize > 0, r > c)) {
 
 public pure dt.Confirmation expandQueue(T)(CirQueuelarBuffer!(T)* qb, ExpSig es = &twice) {
   if (qb == null) {
-    return dt.COnfirmation.Failure;
+    return dt.Confirmation.Failure;
   }
   return CirQueuelarBuffer!(T).expand(qb, es);
 }
@@ -111,7 +111,7 @@ struct CirQueuelarBuffer(T) {
     return Status(this.used, this.rem(), this.cb.length);
   }
 
-  static dt.Confirmation expand(Self* src, ExpSig ef) out(r; r.capacity >= this.used) {
+  static dt.Confirmation expand(Self* src, ExpSig ef) out(r; src.report().capacity >= src.report().used) {
     alias Ret = typeof(return);
     immutable(ulong) neoCap = ef(src.cb.length);
     if (neoCap <= src.used) {
@@ -188,17 +188,19 @@ unittest {
   }
 
   auto ocb = tb.cb;
-  tb = expandQueue(tb);
+  expandQueue(&tb);
   assert(ocb != tb.cb);
-  sio.writeln(or);
-  sio.writeln(tb.report());
-  //assert((or.capacity << 1) == er.capacity);
-  //assert(er == tb.report());
+  Status er = tb.report();
+  assert((or.capacity << 1) == er.capacity);
+  assert(er == tb.report());
 
-  // Is it worth making this a function just for a test?
-  for (ulong dex = 0; dex < tb.report().capacity; dex++) {
+  assert(er.remaining > 0);
+  assert(er.remaining == er.used); //Might become incorrect if I change default expansion function
+
+  for (ulong dex = 0; dex < tb.report().used; dex++) {
     auto g = tb.get(dex);
     assert(g.isOkay());
     assert(g.getOkay() == (dex+1));
   }
+
 }
