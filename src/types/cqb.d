@@ -4,6 +4,7 @@ import dtmo = dulib.types.monads.option;
 import dtmr = dulib.types.monads.result;
 import dtp = dulib.types.pair;
 import dl = dulib.logic;
+import dt = dulib.types;
 
 private alias ExpSig = ulong function(ulong) pure;
 
@@ -13,6 +14,13 @@ private pure ulong twice(ulong c) out(r; r > c) {
 
 pure ulong step(ulong ssize = 64)(ulong c) out(r; dl.imply(ssize > 0, r > c)) {
   return c + ssize;
+}
+
+public pure dt.Confirmation expandQueue(T)(CirQueuelarBuffer!(T)* qb, ExpSig es = &twice) {
+  if (qb == null) {
+    return dt.COnfirmation.Failure;
+  }
+  return CirQueuelarBuffer!(T).expand(qb, es);
 }
 
 struct Status {
@@ -30,6 +38,7 @@ enum IndexErr {
 }
 
 struct CirQueuelarBuffer(T) {
+  alias Self = CirQueuelarBuffer!(T);
   private ulong start = 0, used = 0;
   private T[] cb;
 
@@ -37,10 +46,13 @@ struct CirQueuelarBuffer(T) {
     cb = new T[](initSize);
   }
 
-  private pure ulong toCurDex(ulong want) in (want < cb.length) out(r; r < cb.length) {
+  private pure ulong toCurDex(ulong want)
+  in (want < cb.length)
+  out(r; r < cb.length) {
+    //brancheless
     immutable ulong l = this.cb.length;
     immutable ulong offset = want + this.start;
-    immutable bool over = offset > l;
+    immutable bool over = offset >= l;
 
     return offset - (l * over);
   }
@@ -65,7 +77,7 @@ struct CirQueuelarBuffer(T) {
     return this.cb.length - this.used;
   }
 
-  pure dtmo.Option!(ulong) queue(T neo) {
+  pure dtmo.Option!(ulong) enqueue(T neo) {
     alias Ret = typeof(return);
     if (used == cb.length) {
       return Ret.make();
@@ -99,29 +111,30 @@ struct CirQueuelarBuffer(T) {
     return Status(this.used, this.rem(), this.cb.length);
   }
 
-  pure Status expand(ExpSig ef) out(r; r.capacity >= this.used) {
-    immutable(ulong) neoCap = ef(this.cb.length);
-    if (neoCap < this.used) {
-      return this.report();
+  static dt.Confirmation expand(Self* src, ExpSig ef) out(r; r.capacity >= this.used) {
+    alias Ret = typeof(return);
+    immutable(ulong) neoCap = ef(src.cb.length);
+    if (neoCap <= src.used) {
+      return dt.Confirmation.Failure;
     }
 
     T[] neoBuf = new T[](neoCap);
-    for (ulong dex = 0; dex < this.used; dex++) {
-      neoBuf[dex] = this.index(dex);
+    for (ulong dex = 0; dex < src.used; dex++) {
+      neoBuf[dex] = src.index(dex);
     }
-    this.cb = neoBuf;
-    this.start = 0;
+    src.cb = neoBuf;
+    src.start = 0;
 
-    return this.report();
+    return dt.Confirmation.Success;
   }
 
-  alias push = queue;
+  alias push = enqueue;
   alias pop = dequeue;
 }
 
 alias CQB(T) = CirQueuelarBuffer!(T);
 
-pure unittest {
+unittest {
   import sio = std.stdio;
   alias TB = CQB!(ulong);
 
@@ -154,4 +167,38 @@ pure unittest {
   auto g4 = tb.get(0);
   assert(g4.isOkay());
   assert(g4.getOkay() == 1);
+
+  ulong topush = 2;
+  while (tb.report().remaining > 0) {
+    auto sr = tb.report();
+    auto q = tb.push(topush);
+    assert(q.isSome());
+    assert(q.get == (sr.remaining - 1));
+
+    topush += 1;
+  }
+
+  Status or = tb.report();
+  assert(or.remaining == 0);
+
+  for (ulong dex = 0; dex < tb.report().capacity; dex++) {
+    auto g = tb.get(dex);
+    assert(g.isOkay());
+    assert(g.getOkay() == (dex+1));
+  }
+
+  auto ocb = tb.cb;
+  tb = expandQueue(tb);
+  assert(ocb != tb.cb);
+  sio.writeln(or);
+  sio.writeln(tb.report());
+  //assert((or.capacity << 1) == er.capacity);
+  //assert(er == tb.report());
+
+  // Is it worth making this a function just for a test?
+  for (ulong dex = 0; dex < tb.report().capacity; dex++) {
+    auto g = tb.get(dex);
+    assert(g.isOkay());
+    assert(g.getOkay() == (dex+1));
+  }
 }
