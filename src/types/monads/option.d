@@ -108,7 +108,7 @@ unittest {
 }
 
 unittest {
-  alias Opt = Option!(int,);
+  alias Opt = Option!(int);
   auto a = Opt.make(1);
   assert(a.isSome());
   assert(!a.isNone());
