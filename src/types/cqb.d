@@ -7,6 +7,7 @@ import dl = dulib.logic;
 import dt = dulib.types;
 
 private alias ExpSig = ulong function(ulong) pure;
+alias Size = dtmo.Option!(ulong);
 
 private pure ulong twice(ulong c) out(r; r > c) {
   return c << 1;
@@ -48,13 +49,21 @@ enum ExpandResult {
   Might do some of the more complicated ones (ie Red-Black or B tree) as a
   learning experience
 */
-struct CirQueuelarBuffer(T) {
+struct CirQueuelarBuffer(T, Size SIZE = Size.make()) {
   alias Self = CirQueuelarBuffer!(T);
   private ulong start = 0, used = 0;
   private T[] cb;
 
   pure this(ulong initSize) {
     cb = new T[](initSize);
+  }
+
+  pure ulong getCapacity() {
+    static if (SIZE.isSome()) {
+      return SIZE.get();
+    } else {
+      return cb.length;
+    }
   }
 
   private pure ulong toCurDex(ulong want)
@@ -122,38 +131,40 @@ struct CirQueuelarBuffer(T) {
     return Status(this.used, this.rem(), this.cb.length);
   }
 
-  static ExpandResult expand(Self* src, ExpSig ef) out(r; src.report().capacity >= src.report().used) {
-    alias Ret = typeof(return);
-    immutable(ulong) neoCap = ef(src.cb.length);
-    if (neoCap <= src.used) {
-      return ExpandResult.FuncErr;
-    } else if (src == null) {
-      return ExpandResult.NullPtr;
-    }
+  static if (SIZE.isNone()) {
+    static ExpandResult expand(Self* src, ExpSig ef) out(r; src.report().capacity >= src.report().used) {
+      alias Ret = typeof(return);
+      immutable(ulong) neoCap = ef(src.cb.length);
+      if (neoCap <= src.used) {
+        return ExpandResult.FuncErr;
+      } else if (src == null) {
+        return ExpandResult.NullPtr;
+      }
 
-    T[] neoBuf = [];
-    try {
-       neoBuf = new T[](neoCap);
-    } catch (Error e) {
-      return ExpandResult.MemErr;
-    }
+      T[] neoBuf = [];
+      try {
+        neoBuf = new T[](neoCap);
+      } catch (Error e) {
+        return ExpandResult.MemErr;
+      }
 
-    for (ulong dex = 0; dex < src.used; dex++) {
-      neoBuf[dex] = src.index(dex);
-    }
-    src.cb = neoBuf;
-    src.start = 0;
+      for (ulong dex = 0; dex < src.used; dex++) {
+        neoBuf[dex] = src.index(dex);
+      }
+      src.cb = neoBuf;
+      src.start = 0;
 
-    return ExpandResult.Success;
+      return ExpandResult.Success;
+    }
   }
 
   alias push = enqueue;
   alias pop = dequeue;
 }
 
-alias CQB(T) = CirQueuelarBuffer!(T);
-alias RingQueue(T) = CQB!(T);
-alias RingBuffer(T) = CQB!(T);
+alias CQB(T, Size S = Size.make()) = CirQueuelarBuffer!(T, S);
+alias RingQueue(T, Size S = Size.make()) = CQB!(T, S);
+alias RingBuffer(T, Size S = Size.make()) = CQB!(T, S);
 
 unittest {
   import sio = std.stdio;
