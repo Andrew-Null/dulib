@@ -42,6 +42,15 @@ enum ExpandResult {
   NullPtr, MemErr, FuncErr, Success
 }
 
+private template CQBuffer(T, Size S) {
+  static if (S.isSome()) {
+    alias Out = T[S.get()];
+  } else {
+    static assert(S.isNone());
+    alias Out = T[];
+  }
+}
+
 /*
   Don't expect to do too many . . . collection data structures, as I imagine
   Phobos has that covered. Just felt implementing one of these
@@ -52,7 +61,7 @@ enum ExpandResult {
 struct CirQueuelarBuffer(T, Size SIZE = Size.make()) {
   alias Self = CirQueuelarBuffer!(T);
   private ulong start = 0, used = 0;
-  private T[] cb;
+  private CQBuffer!(T, SIZE).Out cb;
 
   pure this(ulong initSize) {
     cb = new T[](initSize);
@@ -93,7 +102,7 @@ struct CirQueuelarBuffer(T, Size SIZE = Size.make()) {
     return Ret.makeOkay(this.index(want));
   }
 
-  private pure ulong rem() {
+  pure ulong getRemaining() {
     return this.cb.length - this.used;
   }
 
@@ -105,7 +114,7 @@ struct CirQueuelarBuffer(T, Size SIZE = Size.make()) {
 
     this.cb[this.toCurDex(this.used)] = neo;
     used += 1;
-    return Ret.make(this.rem());
+    return Ret.make(this.getRemaining());
   }
 
   pure dtmo.Option!(T) dequeue() {
@@ -127,8 +136,12 @@ struct CirQueuelarBuffer(T, Size SIZE = Size.make()) {
     return Ret.make(ret);
   }
 
+  pure ulong getUsed() {
+    return this.used;
+  }
+
   pure Status report() {
-    return Status(this.used, this.rem(), this.cb.length);
+    return Status(this.getUsed(), this.getRemaining(), this.getCapacity());
   }
 
   static if (SIZE.isNone()) {
