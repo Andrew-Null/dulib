@@ -63,10 +63,11 @@ struct CirQueuelarBuffer(T, Size SIZE = Size.make()) {
   private ulong start = 0, used = 0;
   private CQBuffer!(T, SIZE).Out cb;
 
-  pure this(ulong initSize) {
-    cb = new T[](initSize);
+  static if (SIZE.isNone()) {
+    pure this(ulong initSize) {
+      cb = new T[](initSize);
+    }
   }
-
   pure ulong getCapacity() {
     static if (SIZE.isSome()) {
       return SIZE.get();
@@ -184,6 +185,7 @@ unittest {
   alias TB = CQB!(ulong);
 
   TB tb = TB(8);
+  assert(tb.used == 0);
 
   auto p1 = tb.push(0);
   assert(p1.isSome());
@@ -251,3 +253,57 @@ unittest {
   }
 
 }
+unittest {
+  import sio = std.stdio;
+  alias TB = CQB!(ulong, Size.make(8));
+
+  TB tb = TB();
+
+  auto p1 = tb.push(0);
+  assert(p1.isSome());
+  assert(p1.get() == 7);
+
+  auto g1 = tb.get(0);
+  assert(g1.isOkay());
+  assert(g1.getOkay() == 0);
+
+  auto g2 = tb.get(1);
+  assert(g2.isError());
+  assert(g2.getError == IndexErr.ExceedsUsed);
+
+  auto g3 = tb.get(9);
+  assert(g3.isError());
+  assert(g3.getError == IndexErr.ExceedsCapacity);
+
+  auto p2 = tb.push(1);
+  assert(p2.isSome());
+  assert(p2.get() == 6);
+
+  auto d1 = tb.pop();
+  assert(d1.isSome());
+  assert(d1.get() == 0);
+
+  auto g4 = tb.get(0);
+  assert(g4.isOkay());
+  assert(g4.getOkay() == 1);
+
+  ulong topush = 2;
+  while (tb.report().remaining > 0) {
+    auto sr = tb.report();
+    auto q = tb.push(topush);
+    assert(q.isSome());
+    assert(q.get == (sr.remaining - 1));
+
+    topush += 1;
+  }
+
+  Status or = tb.report();
+  assert(or.remaining == 0);
+
+  for (ulong dex = 0; dex < tb.report().capacity; dex++) {
+    auto g = tb.get(dex);
+    assert(g.isOkay());
+    assert(g.getOkay() == (dex+1));
+  }
+}
+
