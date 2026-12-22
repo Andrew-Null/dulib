@@ -17,7 +17,7 @@ pure ulong step(ulong ssize = 64)(ulong c) out(r; dl.imply(ssize > 0, r > c)) {
   return c + ssize;
 }
 
-public pure ExpandResult expandQueue(T)(CirQueuelarBuffer!(T)* qb, ExpSig es = &twice) {
+public pure ExpandResult expandQueue(T, Size S = Size.make())(CirQueuelarBuffer!(T, S)* qb, ExpSig es = &twice) if (S.isNone()){
   if (qb == null) {
     return ExpandResult.NullPtr;
   }
@@ -253,6 +253,7 @@ unittest {
   }
 
 }
+
 unittest {
   import sio = std.stdio;
   alias TB = CQB!(ulong, Size.make(8));
