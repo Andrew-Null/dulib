@@ -130,6 +130,36 @@ struct LogDestination {
     return LogDestination.makeFile(path.get(), mode);
   }
 
+  const void writeln(string[] ss) {
+    final switch (this.tag) {
+      case LO.StdOut: {
+        foreach (s; ss) {
+          sio.writeln(s);
+        }
+      } break;
+      case LO.StdErr: {
+        foreach (s; ss) {
+          sio.stderr.writeln(s);
+        }
+      } break;
+      case LO.File: {
+        // This is better for writing many lines, but no quite what I wanted as
+        // This only works if I have an array of ready to write strings . . .
+        //
+        // Though Does give me an idea for a more Functional version
+        // Reminder: T[], T -> string
+        assert(this.logFile.isSome());
+        string path = this.logFile.get().path.getText();
+        auto opened = sio.File(path);
+        foreach (s; ss) {
+          opened.writeln(s);
+        }
+        opened.close();
+      } break;
+      case LO.None: {} break;
+    }
+  }
+
   const void writeln(string s) {
     final switch (this.tag) {
       case LO.StdOut: {
