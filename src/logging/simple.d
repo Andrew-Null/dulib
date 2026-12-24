@@ -11,7 +11,8 @@ struct Logger {
   }
 
   void flush(dl.LogDestination dst) {
-
+    dst.writeln(this.logs);
+    this.logs = [];
   }
 
 }
