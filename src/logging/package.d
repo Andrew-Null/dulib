@@ -146,7 +146,7 @@ struct LogDestination {
         // This is better for writing many lines, but no quite what I wanted as
         // This only works if I have an array of ready to write strings . . .
         //
-        // Though Does give me an idea for a more Functional version
+        // Though Does give me an idea for a more Generic version
         // Reminder: T[], T -> string
         assert(this.logFile.isSome());
         string path = this.logFile.get().path.getText();
