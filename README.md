@@ -5,7 +5,8 @@ nULl______
 
 __LIBrary
 
-A very "creative" name I know
+(A very "creative" name I know)
+(Underscores are to force/show alignment)
 
 # What
 A D library of various utilities ranging from common datatypes seen in
