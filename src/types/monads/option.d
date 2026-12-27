@@ -13,20 +13,20 @@ struct Option(S, dt.Mutability M = dt.Const) {
 
   alias Self = Option!(S, M);
 
-  private pure this(const bool because) in(!because) {
+  private nothrow pure this(const bool because) in(!because) {
     this.tag = OpTag.None;
   }
 
-  private pure this(const bool because, S data) in(because) {
+  private nothrow pure this(const bool because, S data) in(because) {
     this.tag = OpTag.Some;
     this.just = data;
   }
 
-  static public pure Self make(S data) {
+  static public nothrow pure Self make(S data) {
     return Self(true, data);
   }
 
-  static public pure Self make() {
+  static public pure nothrow Self make() {
     return Self(false);
   }
   
@@ -41,36 +41,36 @@ struct Option(S, dt.Mutability M = dt.Const) {
     }
   }
   
-  const nothrow public bool isSome() //would put contract on both, but concerned about endless recursion
+  const pure nothrow public bool isSome() //would put contract on both, but concerned about endless recursion
        out(s; s == !isNone()) do {
     return this.tag == OpTag.Some;
   }
 
-  const nothrow public bool isNone() {
+  const pure nothrow public bool isNone() {
     return this.tag == OpTag.None;
   }
 
-  const public S get() in (this.isSome()) {return cast(S) this.just;}
+  const nothrow pure public S get() in (this.isSome()) {return cast(S) this.just;}
 				 
-  public Option!(O, N) bind(O, dt.Mutability N = M)(O function(S) somef) {
+  public const Option!(O, N) bind(O, dt.Mutability N = M)(O function(S) somef) {
     alias Ret = Option!(O, N);
     if (this.isSome()) return Ret.make(somef(this.get()));
     else return Ret.make();
   }
 
-  public Option!(O, N) bind(O, dt.Mutability N = M)(O delegate(S) somef) {
+  public const pure nothrow Option!(O, N) bind(O, dt.Mutability N = M)(O delegate(S) somef) {
     alias Ret = Option!(O, N);
     if (this.some()) return Ret.make(somef(this.just));
     else return Ret.make();
   }
 
-  public Option!(O, N) join(O, dt.Mutability N = M)(Option!(O, N) function(S) somef) {
+  public const pure nothrow Option!(O, N) join(O, dt.Mutability N = M)(Option!(O, N) function(S) somef) {
     alias Ret = Option!(O, N);
     if (this.some()) return somef(this.get());
     else return Ret.make();
   }
 
-  public Option!(O, N) join(O, dt.Mutability N = M)(Option!(O, N) delegate(S) somef) {
+  public const pure nothrow Option!(O, N) join(O, dt.Mutability N = M)(Option!(O, N) delegate(S) somef) {
     alias Ret = Option!(O, N);
     if (this.some()) return somef(this.get());
     else return Ret.make();
