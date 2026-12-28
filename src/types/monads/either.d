@@ -16,47 +16,47 @@ struct Either(L, R, dt.Mutability M = dt.IMut) {
   Eion!(L, R, M) data;
   private alias Self = Either!(L, R, M);
 
-  private pure this(L l, EiTag tag) in(tag == EiTag.Left) {
+  private nothrow pure this(L l, EiTag tag) in(tag == EiTag.Left) {
     this.tag = EiTag.Left;
     this.data.left = cast(dt.AsMut!(L, M).Out)l;
   }
 
-  private pure this(R r) {
+  private nothrow pure this(R r) {
     this.tag = EiTag.Right;
     this.data.right = cast(dt.AsMut!(R, M).Out)r;
   }
 
-  public static pure Self makeLeft(L l) {
+  public static nothrow pure Self makeLeft(L l) {
     return Self(l, EiTag.Left);
   }
 
-  public static pure Self makeRight(R r) {
+  public static nothrow pure Self makeRight(R r) {
     return Self(r);
   }
 
-  public pure bool isLeft() {
+  public pure nothrow bool isLeft() {
     return this.tag == EiTag.Left;
   }
 
-  public pure bool isRight() out(r; r != this.isLeft()) {
+  public pure nothrow bool isRight() out(r; r != this.isLeft()) {
     return this.tag == EiTag.Right;
   }
 
-  public pure L getLeft() in(this.isLeft()) {
+  nothrow public pure L getLeft() in(this.isLeft()) {
     return cast(L)this.data.left;
   }
 
-  public pure R getRight() in(this.isRight()) {
+  public nothrow pure R getRight() in(this.isRight()) {
     return cast(R)this.data.right;
   }
 
   static if (dt.isMut!(M)()) {
-    public void setLeft(L l) {
+    public nothrow void setLeft(L l) {
       this.data.left = l;
       this.tag = EiTag.Left;
     }
 
-    public void setRight(R r) {
+    public nothrow void setRight(R r) {
       this.data.right = r;
       this.tag = EiTag.Right;
     }
