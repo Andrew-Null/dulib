@@ -23,7 +23,7 @@ struct MaybEith(L, R, dt.Mutability MU = dt.IMut) {
 
   private pure this(R r) {
     this.tag = Tag.Right;
-    this.data.right = r;
+    this.data.right = cast(typeof(this.data.right))r;
   }
 
   private pure this(Tag t) in (t == Tag.Neither) {
@@ -59,7 +59,7 @@ struct MaybEith(L, R, dt.Mutability MU = dt.IMut) {
   }
 
   public const pure R getRight() in(this.isRight()) {
-    return this.data.right;
+    return cast(R)this.data.right;
   }
 
   static if (dt.isMut!(MU)()) {

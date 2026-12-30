@@ -9,35 +9,35 @@ struct Result(O, E, dt.Mutability M = dt.IMut) {
   private alias Self = Result!(O, E, M);
   Data data;
 
-  private pure this(Data d) {
+  private nothrow pure this(Data d) {
     this.data = d;
   }
 
-  public static pure Self makeOkay(O o) {
+  public static nothrow pure Self makeOkay(O o) {
     return Self(Data.makeLeft(o));
   }
 
-  public static pure Self makeError(E e) {
+  public static nothrow pure Self makeError(E e) {
     return Self(Data.makeRight(e));
   }
 
-  public pure bool isOkay() {return this.data.isLeft();}
-  public pure bool isError() {return this.data.isRight();}
+  public const nothrow pure bool isOkay() {return this.data.isLeft();}
+  public const nothrow pure bool isError() {return this.data.isRight();}
 
-  public pure O getOkay()
+  public const nothrow pure O getOkay()
       in(this.isOkay())
       {return this.data.getLeft();}
 
-  public pure E getError()
+  public const nothrow pure E getError()
       in(this.isError())
       {return this.data.getRight();}
 
   static if (dt.isMut!(M)()) {
-    public void setOkay(O o) {
+    public pure nothrow void setOkay(O o) {
       this.data.setLeft(o);
     }
 
-    public void setError(E e) {
+    public pure nothrow void setError(E e) {
       this.data.setRight(e);
     }
   }

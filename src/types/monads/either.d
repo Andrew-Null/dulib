@@ -34,29 +34,29 @@ struct Either(L, R, dt.Mutability M = dt.IMut) {
     return Self(r);
   }
 
-  public pure nothrow bool isLeft() {
+  public const pure nothrow bool isLeft() {
     return this.tag == EiTag.Left;
   }
 
-  public pure nothrow bool isRight() out(r; r != this.isLeft()) {
+  public const pure nothrow bool isRight() out(r; r != this.isLeft()) {
     return this.tag == EiTag.Right;
   }
 
-  nothrow public pure L getLeft() in(this.isLeft()) {
+  nothrow const public pure L getLeft() in(this.isLeft()) {
     return cast(L)this.data.left;
   }
 
-  public nothrow pure R getRight() in(this.isRight()) {
+  public const nothrow pure R getRight() in(this.isRight()) {
     return cast(R)this.data.right;
   }
 
   static if (dt.isMut!(M)()) {
-    public nothrow void setLeft(L l) {
+    public pure nothrow void setLeft(L l) {
       this.data.left = l;
       this.tag = EiTag.Left;
     }
 
-    public nothrow void setRight(R r) {
+    public pure nothrow void setRight(R r) {
       this.data.right = r;
       this.tag = EiTag.Right;
     }
