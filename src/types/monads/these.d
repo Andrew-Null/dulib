@@ -11,24 +11,24 @@ struct These(L, R, dt.Mutability M = dt.Const) {
   alias Right = dt.AsMut!(R, M).Out;
   alias Both = dtp.Duo!(L, R, "left", "right", M);
 
-  Tag tag;
-  union {
+  private dt.AsMut!(Tag, M).Out tag;
+  private union {
     Left left;
     Right right;
     Both both;
   };
 
-  this(L l) {
+  private this(L l) {
     this.left = l;
     this.tag = Tag.Left;
   }
 
-  this(R r) {
+  private this(R r) {
     this.right = r;
     this.tag = Tag.Right;
   }
 
-  this(L l, R r) {
+  private this(L l, R r) {
     this.both = Both(l, r);
     this.tag = Tag.Both;
   }
