@@ -83,6 +83,24 @@ struct These(L, R, dt.Mutability M = dt.Const) {
     return this.both.right;
   }
 
+  static if (M == dt.Mut) {
+
+    pure nothrow void setLeft(L l) {
+      this.tag = Tag.Left;
+      this.left = l;
+    }
+
+    pure nothrow void setRight(R r) {
+      this.tag = Tag.Right;
+      this.right = r;
+    }
+
+    pure nothrow void setBoth(L l, R r) {
+      this.tag = Tag.Both;
+      this.both = Both(l, r);
+    }
+  }
+
 }
 
 unittest {
