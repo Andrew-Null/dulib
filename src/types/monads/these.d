@@ -47,6 +47,41 @@ struct These(L, R, dt.Mutability M = dt.Const) {
     return Self(l, r);
   }
 
+  bool isLeft() {
+    return this.tag == Tag.Left;
+  }
+
+  bool isRight() {
+    return this.tag == Tag.Right;
+  }
+
+  bool isBoth() {
+    return this.tag == Tag.Both;
+  }
+
+  bool hasLeft() {
+    return this.isLeft() || this.isBoth();
+  }
+
+  bool hasRight() {
+    return this.isRight() || this.isBoth();
+  }
+
+  L getLeft() in (this.hasLeft()) {
+    if (this.isLeft()) {
+      return this.left;
+    }
+    assert(this.isBoth());
+    return this.both.left;
+  }
+
+  R getRight() in (this.hasRight()) {
+    if (this.isRight()) {
+      return this.right;
+    }
+    assert(this.isBoth());
+    return this.both.right;
+  }
 
 }
 
