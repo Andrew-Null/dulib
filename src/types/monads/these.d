@@ -20,54 +20,54 @@ struct These(L, R, dt.Mutability M = dt.Const) {
     Both both;
   };
 
-  private this(L l) {
+  pure private nothrow this(L l) {
     this.left = l;
     this.tag = Tag.Left;
   }
 
-  private this(R r, bool a, bool b) in (b && b) { // 3 arguments to ensure unambiguity
+  pure private nothrow this(R r, bool a, bool b) in (b && b) { // 3 arguments to ensure unambiguity
     this.right = r;
     this.tag = Tag.Right;
   }
 
-  private this(L l, R r) {
+  pure private nothrow this(L l, R r) {
     this.both = Both(l, r);
     this.tag = Tag.Both;
   }
 
-  Self makeLeft(L l) {
+  pure static nothrow Self makeLeft(L l) {
     return Self(l);
   }
 
-  Self makeRight(R r) {
+  pure static nothrow Self makeRight(R r) {
     return Self(r, true, true);
   }
 
-  Self makeBoth(L l, R r) {
+  pure static nothrow Self makeBoth(L l, R r) {
     return Self(l, r);
   }
 
-  bool isLeft() {
+  pure const nothrow bool isLeft() {
     return this.tag == Tag.Left;
   }
 
-  bool isRight() {
+  pure const nothrow bool isRight() {
     return this.tag == Tag.Right;
   }
 
-  bool isBoth() {
+  pure const nothrow bool isBoth() {
     return this.tag == Tag.Both;
   }
 
-  bool hasLeft() {
+  pure const nothrow bool hasLeft() {
     return this.isLeft() || this.isBoth();
   }
 
-  bool hasRight() {
+  pure const nothrow bool hasRight() {
     return this.isRight() || this.isBoth();
   }
 
-  L getLeft() in (this.hasLeft()) {
+  pure const nothrow L getLeft() in (this.hasLeft()) {
     if (this.isLeft()) {
       return this.left;
     }
@@ -75,7 +75,7 @@ struct These(L, R, dt.Mutability M = dt.Const) {
     return this.both.left;
   }
 
-  R getRight() in (this.hasRight()) {
+  pure const nothrow R getRight() in (this.hasRight()) {
     if (this.isRight()) {
       return this.right;
     }
