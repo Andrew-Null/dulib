@@ -4,6 +4,8 @@ import dtp = dulib.types.pair;
 import dt = dulib.types;
 
 struct These(L, R, dt.Mutability M = dt.Const) {
+  alias Self = These!(L, R, M);
+
   enum Tag {
     Left, Right, Both
   }
@@ -23,7 +25,7 @@ struct These(L, R, dt.Mutability M = dt.Const) {
     this.tag = Tag.Left;
   }
 
-  private this(R r) {
+  private this(R r, bool a, bool b) in (b && b) { // 3 arguments to ensure unambiguity
     this.right = r;
     this.tag = Tag.Right;
   }
@@ -32,6 +34,19 @@ struct These(L, R, dt.Mutability M = dt.Const) {
     this.both = Both(l, r);
     this.tag = Tag.Both;
   }
+
+  Self makeLeft(L l) {
+    return Self(l);
+  }
+
+  Self makeRight(R r) {
+    return Self(r, true, true);
+  }
+
+  Self makeBoth(L l, R r) {
+    return Self(l, r);
+  }
+
 
 }
 
