@@ -105,4 +105,29 @@ struct These(L, R, dt.Mutability M = dt.Const) {
 
 unittest {
   alias Test = These!(ulong, float);
+  Test left = Test.makeLeft(1);
+  assert(left.hasLeft());
+  assert(left.isLeft());
+  assert(!left.hasRight());
+  assert(!left.isRight());
+  assert(!left.isBoth());
+  assert(left.getLeft() == 1);
+
+  Test right = Test.makeRight(-2.5);
+  assert(!right.hasLeft());
+  assert(!right.isLeft());
+  assert(right.hasRight());
+  assert(right.isRight());
+  assert(!right.isBoth());
+  assert(right.getRight() == -2.5);
+
+  Test both = Test.makeBoth(left.getLeft(), right.getRight());
+  assert(both.hasLeft());
+  assert(!both.isLeft());
+  assert(both.hasRight());
+  assert(!both.isRight());
+  assert(both.isBoth());
+  assert(both.getLeft() == 1);
+  assert(both.getRight() == -2.5);
+
 }

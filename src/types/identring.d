@@ -56,6 +56,8 @@ struct CheckedStr(alias check, bool MOCK = false) {
   const string getText() {
     return this.txt;
   }
+  //import st = std.traits;
+  //pragma(msg, st.functionAttributes!(make) & st.FunctionAttribute.pure_);
 
   invariant {
     static if (MOCK) {
