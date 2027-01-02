@@ -3,7 +3,7 @@ module dulib.types.monads.these;
 import dtp = dulib.types.pair;
 import dt = dulib.types;
 
-struct These(L, R, dt.Mutability M = dt.Const) {
+struct These(L, R, dt.Mutability M = dt.IMut) {
   alias Self = These!(L, R, M);
 
   enum Tag {
@@ -81,6 +81,10 @@ struct These(L, R, dt.Mutability M = dt.Const) {
     }
     assert(this.isBoth());
     return this.both.right;
+  }
+
+  pure const nothrow Both getBoth() in (this.isBoth()) {
+    return this.both;
   }
 
   static if (M == dt.Mut) {
